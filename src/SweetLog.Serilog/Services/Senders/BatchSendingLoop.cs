@@ -3,9 +3,16 @@ using System.Net.WebSockets;
 
 namespace SweetLog.Serilog.Services.Senders;
 
-public sealed class LogSender
+public sealed class BatchSendingLoop
 {
-    public async Task SendingLoopAsync(ClientWebSocket client, TimeSpan interval, BatchBuffer buffer, CancellationToken token)
+    private readonly BufferManager buffer;
+
+    public BatchSendingLoop(BufferManager buffer)
+    {
+        this.buffer = buffer;
+    }
+
+    public async Task SendingLoopAsync(ClientWebSocket client, TimeSpan interval, CancellationToken token)
     {
         using var timer = new PeriodicTimer(interval);
 
@@ -13,7 +20,7 @@ public sealed class LogSender
         {
             while (await timer.WaitForNextTickAsync(token) && client.State == WebSocketState.Open)
             {
-                ReadOnlyMemory<byte> batchMemory = buffer.ReadBatch();
+                ReadOnlyMemory<byte> batchMemory = buffer.DequeueBatch();
 
                 if (batchMemory.Length <= 17)
                     continue;

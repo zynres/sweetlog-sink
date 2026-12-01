@@ -1,17 +1,16 @@
-using System.Net.WebSockets;
-using SweetLib.Collections.Unsafe;
-using SweetLib.Collections.Unsafe.Array;
-using SweetLog.Serilog.Buffer;
 using SweetLog.Serilog.Services.Encoders;
+using SweetLib.Collections.Unsafe.Array;
+using SweetLib.Collections.Unsafe;
+using System.Net.WebSockets;
 
 namespace SweetLog.Serilog.Services.Senders;
 
-public sealed class HeartbeatSender : IDisposable
+public sealed class HeartbeatSendingLoop : IDisposable
 {
     private readonly HeartbeatEncoder encoder;
     private UnsafeArray<byte> buffer;
 
-    public HeartbeatSender(HeartbeatEncoder encoder) 
+    public HeartbeatSendingLoop(HeartbeatEncoder encoder) 
     {
         this.encoder = encoder;
 
@@ -55,5 +54,4 @@ public sealed class HeartbeatSender : IDisposable
     {
         buffer.Dispose();
     }
-
 }

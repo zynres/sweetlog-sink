@@ -1,16 +1,18 @@
-using System.Net.WebSockets;
-using SweetLib.Collections.Unsafe;
-using SweetLib.Collections.Unsafe.Array;
 using SweetLog.Serilog.Services.Encoders;
+using SweetLib.Collections.Unsafe.Array;
+using SweetLib.Collections.Unsafe;
+using System.Net.WebSockets;
 
 namespace SweetLog.Serilog.Services.Senders;
 
 public sealed class ConfigurationSender
 {
-    private readonly ConfigurationEncoder encoder;
+    private readonly SendeableConfigurationEncoder encoder;
+    private readonly ConfigurationManager manager;
 
-    public ConfigurationSender(ConfigurationEncoder encoder)
+    public ConfigurationSender(SendeableConfigurationEncoder encoder, ConfigurationManager manager)
     {
+        this.manager = manager;
         this.encoder = encoder;
     }
 
@@ -18,9 +20,11 @@ public sealed class ConfigurationSender
     {
         try
         {
-            var buffer = new UnsafeArray<byte>(encoder.CalculateSize(out int clientName, out int apiKey));
+            var configuration = manager.GetOrCreateConfiguration();
 
-            encoder.Encode(buffer.AsSpan(), clientName, apiKey);
+            var buffer = new UnsafeArray<byte>(encoder.CalculateSize(in configuration, out int clientName, out int apiKey));
+
+            encoder.Encode(buffer.AsSpan(), in configuration, clientName, apiKey);
 
             ReadOnlyMemory<byte> memory;
 
