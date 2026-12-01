@@ -1,41 +1,47 @@
+using SweetLog.Serilog.Common.Interfaces;
 using SweetLog.Serilog.Services.Senders;
 using SweetLib.Collections.Unsafe.List;
 using SweetLog.Serilog.Common.Enums;
 using Microsoft.Extensions.Hosting;
 using SweetLib.Collections.Unsafe;
-using SweetLog.Serilog.Buffer;
-using System.Buffers.Binary;
 using System.Net.WebSockets;
+using SweetLog.Serilog.Buffer;
 
 namespace SweetLog.Serilog.Services.Workers;
 
 public class DataSenderWorker : BackgroundService
 {
     private readonly SinkOptions options;
-    private readonly BatchBuffer buffer;
 
-    private readonly ConfigurationSender configurationSender;
-    private readonly HeartbeatSender heartbeatSender;
-    private readonly LogSender logSender;
+    private readonly HeartbeatSendingLoop heartbeatLoop;
+    private readonly BatchSendingLoop batchLoop;
+    private readonly BatchSender batchSender;
+
+    private readonly BufferManager buffer;
+
+    private readonly Dictionary<MessageType, IReceiver> receivers;
 
     private UnsafeList<byte> receivingBuffer;
     private readonly Memory<byte> receivingMemory;
 
-    public DataSenderWorker(BatchBuffer buffer, SinkOptions options, ConfigurationSender configurationSender, HeartbeatSender heartbeatSender, LogSender logSender)
+    public DataSenderWorker(SinkOptions options, HeartbeatSendingLoop heartbeatLoop, BufferManager buffer, BatchSendingLoop batchLoop, BatchSender batchSender, IEnumerable<IReceiver> receivers)
     {
         this.options = options;
+
+        this.heartbeatLoop = heartbeatLoop;
+        this.batchSender = batchSender;
+        this.batchLoop = batchLoop;
+
         this.buffer = buffer;
 
-        this.configurationSender = configurationSender;
-        this.heartbeatSender = heartbeatSender;
-        this.logSender = logSender;
+        this.receivers = receivers.ToDictionary(selector => selector.Type);
 
         receivingBuffer = new UnsafeList<byte>(22);
 
         unsafe
         {
             receivingMemory = new UnmanagedMemoryManager<byte>(
-                receivingBuffer.Data, (int)receivingBuffer.Capacity).Memory;
+                    receivingBuffer.Data, (int)receivingBuffer.Capacity).Memory;
         }
     }
 
@@ -46,6 +52,8 @@ public class DataSenderWorker : BackgroundService
         while (!token.IsCancellationRequested)
         {
             using var client = new ClientWebSocket();
+
+            batchSender.clientSocket = client;
 
             try
             {
@@ -74,8 +82,7 @@ public class DataSenderWorker : BackgroundService
             }
             finally
             {
-                if (connected && client.State == WebSocketState.Open ||
-                    client.State == WebSocketState.CloseReceived)
+                if (connected && client.State == WebSocketState.Open || client.State == WebSocketState.CloseReceived)
                 {
                     await client.CloseAsync(
                         WebSocketCloseStatus.NormalClosure,
@@ -88,17 +95,30 @@ public class DataSenderWorker : BackgroundService
         }
     }
 
+    public async override Task StopAsync(CancellationToken token)
+    {
+        await base.StopAsync(token);
+
+        buffer.SaveRemainedBatches();
+        buffer.Dispose();
+    }
+
+    public override void Dispose()
+    {
+        receivingBuffer.Dispose();
+    }
+
     private async Task SendingLoop(ClientWebSocket client, CancellationToken token)
     {
-        Task flushLoop = logSender.SendingLoopAsync(client, options.FlushInterval, buffer, token);
-        Task heartbeatLoop = heartbeatSender.SendingLoopAsync(client, options.HeartbeatInterval, token);
+        Task batchSendingLoop = batchLoop.SendingLoopAsync(client, options.FlushInterval, token);
+        Task heartbeatSendingLoop = heartbeatLoop.SendingLoopAsync(client, options.HeartbeatInterval, token);
 
-        await Task.WhenAll(flushLoop, heartbeatLoop);
+        await Task.WhenAll(batchSendingLoop, heartbeatSendingLoop);
     }
 
     private async Task ReceiveLoop(ClientWebSocket client, CancellationToken token)
     {
-        while (!token.IsCancellationRequested && client.State == WebSocketState.Open)
+        while (!token.IsCancellationRequested && client.State == WebSocketState.Open && client.State != WebSocketState.CloseReceived)
         {
             var result = await client.ReceiveAsync(
                 receivingMemory[(int)receivingBuffer.Length..], token);
@@ -107,19 +127,8 @@ public class DataSenderWorker : BackgroundService
 
             if (result.EndOfMessage)
             {
-                if (receivingBuffer[0] == (byte)MessageType.Heartbeat)
-                {
-                    uint queueIndex = BinaryPrimitives.ReadUInt32LittleEndian(
-                            receivingBuffer.AsSpan()[1..]);
-
-                    Console.WriteLine($"Receive heartbeat. Delete batches to index: {queueIndex}");
-
-                    buffer.DeleteSaved(queueIndex);
-                }
-                else
-                {
-                    _ = configurationSender.SendAsync(client, token);
-                }
+                await receivers[(MessageType)receivingBuffer[0]]
+                    .Receive(receivingBuffer.AsSpan(), client, token);
 
                 receivingBuffer.Length = 0;
             }
