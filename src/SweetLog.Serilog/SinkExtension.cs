@@ -1,7 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
+using SweetLog.Serilog.Services.Receivers;
+using SweetLog.Serilog.Services.Decoders;
 using SweetLog.Serilog.Services.Encoders;
+using SweetLog.Serilog.Common.Interfaces;
 using SweetLog.Serilog.Services.Workers;
 using SweetLog.Serilog.Services.Senders;
+using SweetLog.Serilog.Services;
 using SweetLog.Serilog.Buffer;
 using Serilog.Configuration;
 using Serilog;
@@ -20,14 +24,27 @@ public static class SinkExtension
 
         services.AddSingleton<LogEncoder>();
         services.AddSingleton<HeartbeatEncoder>();
-        services.AddSingleton<ConfigurationEncoder>();
+        services.AddSingleton<SendeableConfigurationEncoder>();
+
+        services.AddSingleton<ReceivedHeartbeatDecoder>();
+        services.AddSingleton<UpdatedConfigurationDecoder>();
 
         services.AddSingleton<ConfigurationSender>();
-        services.AddSingleton<HeartbeatSender>();
-        services.AddSingleton<LogSender>();
+        services.AddSingleton<BatchSender>();
+
+        services.AddSingleton<HeartbeatSendingLoop>();
+        services.AddSingleton<BatchSendingLoop>();
+
+        services.AddSingleton<IReceiver, HeartbeatReceiver>();
+        services.AddSingleton<IReceiver, ConfigurationSendingReceiver>();
+        services.AddSingleton<IReceiver, ConfigurationUpdatingReceiver>();
+
+        services.AddSingleton<ConfigurationManager>();
+        services.AddSingleton<BufferManager>();
+        services.AddSingleton<DiskBuffer>();
+        services.AddSingleton<RamBuffer>();
 
         services.AddSingleton<Sink>();
-        services.AddSingleton<BatchBuffer>();
 
         services.AddHostedService<DataSenderWorker>();
     }
