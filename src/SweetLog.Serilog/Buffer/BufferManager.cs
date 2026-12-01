@@ -9,8 +9,8 @@ namespace SweetLog.Serilog.Buffer;
 
 public sealed unsafe class BufferManager
 {
-    public readonly RamBuffer Ram;
     public readonly DiskBuffer Disk;
+    public readonly RamBuffer Ram;
 
     private readonly ConfigurationManager configurationManager;
     private readonly BatchSender batchSender;
@@ -226,31 +226,46 @@ public sealed unsafe class BufferManager
         {
             var bytes = new UnsafeArray<byte>(Ram.CurrentBatchBuffer.Length);
 
-            Ram.SerializeBatch(ref bytes);
+            try
+            {
+                Ram.SerializeBatch(ref bytes);
 
-            Disk.Append("remained_batches.bin", bytes.AsSpan());
-
-            bytes.Dispose();
+                Disk.Append("remained_batches.bin", bytes.AsSpan());
+            }
+            finally
+            {
+                bytes.Dispose();
+            }
         }
 
-        for (uint i = 0; i < Ram.PendingBatches.Data->Bytes.Length; i++)
+        for (uint i = 0; i < Ram.PendingBatches.Length; i++)
         {
             uint index = (Ram.PendingBatches.Read + i) % Ram.PendingBatches.Capacity;
 
             ref var batch = ref Ram.PendingBatches.Data[index];
 
-            Disk.Append("remained_batches.bin", batch.Bytes.AsSpan());
-
-            batch.Bytes.Dispose();
+            try
+            {
+                Disk.Append("remained_batches.bin", batch.Bytes.AsSpan());
+            }
+            finally
+            {
+                batch.Bytes.Dispose();
+            }
         }
 
         for (uint i = 0; i < Ram.SavedBatches.Length; i++)
         {
             ref var saved = ref Ram.SavedBatches[i].Batch;
 
-            Disk.Append("remained_batches.bin", saved.Bytes.AsSpan());
-
-            saved.Bytes.Dispose();
+            try
+            {
+                Disk.Append("remained_batches.bin", saved.Bytes.AsSpan());
+            }
+            finally
+            {
+                saved.Bytes.Dispose();
+            }
         }
 
         if (batchSender.SheduledBatches.Length != 0)
@@ -259,8 +274,8 @@ public sealed unsafe class BufferManager
 
     public void Dispose()
     {
-        Ram.Dispose();
-        configurationManager.Dispose();
         batchSender.SheduledBatches.Dispose();
+        configurationManager.Dispose();
+        Ram.Dispose();
     }
 }

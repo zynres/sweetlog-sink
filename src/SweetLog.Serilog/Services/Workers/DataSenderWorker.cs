@@ -99,8 +99,14 @@ public class DataSenderWorker : BackgroundService
     {
         await base.StopAsync(token);
 
-        buffer.SaveRemainedBatches();
-        buffer.Dispose();
+        try
+        {
+            buffer.SaveRemainedBatches();
+        }
+        finally
+        {
+            buffer.Dispose();
+        }
     }
 
     public override void Dispose()
