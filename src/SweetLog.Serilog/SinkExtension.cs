@@ -26,6 +26,7 @@ public static class SinkExtension
         services.AddSingleton<HeartbeatEncoder>();
         services.AddSingleton<SendeableConfigurationEncoder>();
 
+        services.AddSingleton<BatchesDecoder>();
         services.AddSingleton<ReceivedHeartbeatDecoder>();
         services.AddSingleton<UpdatedConfigurationDecoder>();
 
