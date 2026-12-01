@@ -8,14 +8,12 @@ namespace SweetLog.Serilog;
 
 public class Sink : ILogEventSink
 {
-    private readonly LogEncoder encoder = new();
+    private readonly BufferManager buffer;
+    private readonly LogEncoder encoder;
 
-    private readonly SinkOptions options;
-    private readonly BatchBuffer buffer;
-
-    public Sink(BatchBuffer buffer, SinkOptions options)
+    public Sink(BufferManager buffer, LogEncoder encoder)
     {
-        this.options = options;
+        this.encoder = encoder;
         this.buffer = buffer;
     }
 
@@ -23,35 +21,27 @@ public class Sink : ILogEventSink
     {
         PreparedLog preparedLog = encoder.GetPreparedLog(logEvent);
 
-        if (preparedLog.Size + buffer.Batch.Length > buffer.Batch.Capacity)
+        if (preparedLog.Size + buffer.Ram.CurrentBatchBuffer.Length > buffer.Ram.CurrentBatchBuffer.Capacity)
         {
-            buffer.WriteBatch();
+            buffer.FlushBatch();
 
-            Console.WriteLine("Checking size emit");
-
-            if (preparedLog.Size > buffer.Batch.Capacity)
-            {
-                Console.WriteLine("ResizeBatch emit");
-                buffer.ResizeBatch(preparedLog.Size);
-            }
+            if (preparedLog.Size > buffer.Ram.CurrentBatchBuffer.Capacity)
+                buffer.ResizeBuffer(preparedLog.Size);
         }
 
-        Span<byte> logBuffer = buffer.Batch.AsWritableSpan();
+        Span<byte> logBuffer = buffer.Ram.CurrentBatchBuffer.AsWritableSpan();
 
         int position = 0;
 
-        Console.WriteLine("Start encoding emit");
-
         Console.WriteLine($"""
-              Log.Data:                
-                Destination length: {logBuffer.Length},
-                position: {position},
-                prepared size: {preparedLog.Size}, 
-                batch capacity: {buffer.Batch.Capacity},
-                batch length: {buffer.Batch.Length},
-                TraceId: {preparedLog.TraceId?.ToHexString() ?? "null"},
-                SpanId: {preparedLog.SpanId?.ToHexString() ?? "null"}
-            """);
+            Log.Data:                
+             Destination length: {logBuffer.Length},
+             position: {position},
+             prepared size: {preparedLog.Size}, 
+             batch length: {buffer.Ram.CurrentBatchBuffer.Length},
+             TraceId: {preparedLog.TraceId?.ToHexString() ?? "null"},
+             SpanId: {preparedLog.SpanId?.ToHexString() ?? "null"}
+        """);
 
         try
         {
@@ -63,12 +53,10 @@ public class Sink : ILogEventSink
             throw;
         }
 
-        Console.WriteLine("End encoding emit");
+        buffer.Ram.CurrentBatchBuffer.Length += (uint)position;
 
-        buffer.Batch.Length += (uint)position;
+        buffer.Ram.CurrentBatchHeaders.LogsCount++;
 
-        buffer.batchHeaders.LogsCount++;
-
-        Console.WriteLine($"log writed in batch logs count: {buffer.batchHeaders.LogsCount} and batch length: {buffer.Batch.Length}");
+        Console.WriteLine($"log writed in batch logs count: {buffer.Ram.CurrentBatchHeaders.LogsCount} and batch length: {buffer.Ram.CurrentBatchBuffer.Length}");
     }
 }
