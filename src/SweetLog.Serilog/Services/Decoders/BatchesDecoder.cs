@@ -5,7 +5,7 @@ using System.Buffers.Binary;
 
 namespace SweetLog.Serilog.Services.Decoders;
 
-public unsafe sealed class BatchesDecoder
+public sealed class BatchesDecoder
 {
     public void Decode(byte[] bytes, ref UnsafeConcurrentQueue<Batch> queue)
     {
