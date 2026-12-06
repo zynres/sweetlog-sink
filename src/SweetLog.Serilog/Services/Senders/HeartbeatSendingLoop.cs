@@ -10,7 +10,7 @@ public sealed class HeartbeatSendingLoop : IDisposable
     private readonly HeartbeatEncoder encoder;
     private UnsafeArray<byte> buffer;
 
-    public HeartbeatSendingLoop(HeartbeatEncoder encoder) 
+    public HeartbeatSendingLoop(HeartbeatEncoder encoder)
     {
         this.encoder = encoder;
 
@@ -23,7 +23,7 @@ public sealed class HeartbeatSendingLoop : IDisposable
 
         try
         {
-            while (await timer.WaitForNextTickAsync(token) && client.State == WebSocketState.Open)
+            while (await timer.WaitForNextTickAsync(token) && !token.IsCancellationRequested && client.State == WebSocketState.Open)
             {
                 ReadOnlyMemory<byte> heartbeatMemory = BeatHeart();
 
@@ -50,7 +50,7 @@ public sealed class HeartbeatSendingLoop : IDisposable
         }
     }
 
-    public void Dispose() 
+    public void Dispose()
     {
         buffer.Dispose();
     }
