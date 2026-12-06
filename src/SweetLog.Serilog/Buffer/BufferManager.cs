@@ -33,9 +33,9 @@ public sealed unsafe class BufferManager
     {
         if (Ram.CurrentBatchBuffer.Length > 22)
         {
-            EnqueueBatch();
+            Console.WriteLine($"Batch: {Ram.CurrentBatchBuffer.Length}:bytes is enquing to PendingBatches: {Ram.PendingBatches.Length}");
 
-            Console.WriteLine($"Batch: {Ram.CurrentBatchBuffer.Length} enqued");
+            EnqueueBatch();
         }
     }
 
@@ -54,10 +54,8 @@ public sealed unsafe class BufferManager
         {
             Id = Ram.CurrentBatchHeaders.Id,
             ResendingCount = 0,
-            Bytes = new UnsafeArray<byte>(Ram.CurrentBatchBuffer.Length)
+            Bytes = Ram.SerializeBatch()
         };
-
-        Ram.SerializeBatch(ref batch.Bytes);
 
         configurationManager.Data.NextBatchId++;
 
@@ -185,7 +183,7 @@ public sealed unsafe class BufferManager
                 {
                     Ram.PrepareBatchForResending(ref saved);
 
-                    Console.WriteLine($"period of batch: {period}, and resendingCount: {saved.ResendingCount}");
+                    Console.WriteLine($"batch was sent {period}:time ago. ResendingCount: {saved.ResendingCount}");
 
                     Ram.PendingResendCount++;
                 }
@@ -224,12 +222,10 @@ public sealed unsafe class BufferManager
     {
         if (Ram.CurrentBatchBuffer.Length > 22)
         {
-            var bytes = new UnsafeArray<byte>(Ram.CurrentBatchBuffer.Length);
+            var bytes = Ram.SerializeBatch();
 
             try
             {
-                Ram.SerializeBatch(ref bytes);
-
                 Disk.Append("remained_batches.bin", bytes.AsSpan());
             }
             finally
@@ -270,6 +266,11 @@ public sealed unsafe class BufferManager
 
         if (batchSender.SheduledBatches.Length != 0)
             Disk.Append("remained_batches.bin", batchSender.SheduledBatches.AsSpan());
+
+        Console.WriteLine($@"Batches were as marked:
+            Pending: {Ram.PendingBatches.Length}:batches 
+            Saved: {Ram.SavedBatches.Length}:batches
+            Appended to disk");
     }
 
     public void Dispose()

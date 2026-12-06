@@ -32,7 +32,7 @@ public sealed class RamBuffer
         SavedBatches.Dispose();
     }
 
-    public void SerializeBatch(ref UnsafeArray<byte> buffer)
+    public UnsafeArray<byte> SerializeBatch()
     {
         Span<byte> destination = CurrentBatchBuffer.AsSpan();
 
@@ -63,7 +63,11 @@ public sealed class RamBuffer
 
         // position += 4;
 
+        var buffer = new UnsafeArray<byte>(CurrentBatchBuffer.Length);
+
         CurrentBatchBuffer.CopyTo(ref buffer);
+
+        return buffer;
     }
 
     public void PrepareBatchForResending(ref SavedBatch saved)
