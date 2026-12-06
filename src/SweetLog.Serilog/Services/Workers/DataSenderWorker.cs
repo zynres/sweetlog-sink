@@ -47,13 +47,14 @@ public class DataSenderWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken token)
     {
-        bool connected = false;
-
         while (!token.IsCancellationRequested)
         {
             using var client = new ClientWebSocket();
 
             batchSender.clientSocket = client;
+
+            using var connectionCts =
+                CancellationTokenSource.CreateLinkedTokenSource(token);
 
             try
             {
@@ -61,35 +62,71 @@ public class DataSenderWorker : BackgroundService
                     new Uri(options.Uri.AbsoluteUri + "ws"),
                     token);
 
-                connected = true;
-
                 Console.WriteLine("Client connected");
 
-                _ = SendingLoop(client, token);
-                await ReceiveLoop(client, token);
+                var sendingTask = SendingLoop(client, connectionCts.Token);
+                var receivingTask = ReceiveLoop(client, connectionCts.Token);
+
+                await Task.WhenAny(sendingTask, receivingTask);
+
+                connectionCts.Cancel();
+
+                await Task.WhenAll(sendingTask, receivingTask);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
                 Console.WriteLine("Log sender cancelled");
-
                 break;
+            }
+            catch (OperationCanceledException)
+            {
+                Console.WriteLine("WebSocket connection cancelled");
+            }
+            catch (WebSocketException ex)
+            {
+                Console.WriteLine($"WebSocket error: {ex.Message}");
             }
             catch (Exception ex)
             {
                 Console.WriteLine(ex);
-
-                await Task.Delay(1000, token);
             }
             finally
             {
-                if (connected && client.State == WebSocketState.Open || client.State == WebSocketState.CloseReceived)
-                {
-                    await client.CloseAsync(
-                        WebSocketCloseStatus.NormalClosure,
-                        "Application closing",
-                        CancellationToken.None);
+                connectionCts.Cancel();
 
-                    connected = false;
+                try
+                {
+                    if (client.State is WebSocketState.Open or WebSocketState.CloseReceived)
+                    {
+                        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+
+                        await client.CloseAsync(
+                            WebSocketCloseStatus.NormalClosure,
+                            "Application closing",
+                            timeout.Token);
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    Console.WriteLine("WebSocket closing timed out or was cancelled");
+                }
+                catch (WebSocketException ex)
+                {
+                    Console.WriteLine($"WebSocket error: {ex.Message}");
+                }
+            }
+
+            if (!token.IsCancellationRequested)
+            {
+                Console.WriteLine("Reconnecting in 5 seconds...");
+
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(5), token);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
                 }
             }
         }
@@ -124,20 +161,24 @@ public class DataSenderWorker : BackgroundService
 
     private async Task ReceiveLoop(ClientWebSocket client, CancellationToken token)
     {
-        while (!token.IsCancellationRequested && client.State == WebSocketState.Open && client.State != WebSocketState.CloseReceived)
+        try
         {
-            var result = await client.ReceiveAsync(
-                receivingMemory[(int)receivingBuffer.Length..], token);
-
-            receivingBuffer.Length += (uint)result.Count;
-
-            if (result.EndOfMessage)
+            while (!token.IsCancellationRequested && client.State == WebSocketState.Open)
             {
-                await receivers[(MessageType)receivingBuffer[0]]
-                    .Receive(receivingBuffer.AsSpan(), client, token);
+                var result = await client.ReceiveAsync(
+                    receivingMemory[(int)receivingBuffer.Length..], token);
 
-                receivingBuffer.Length = 0;
+                receivingBuffer.Length += (uint)result.Count;
+
+                if (result.EndOfMessage)
+                {
+                    await receivers[(MessageType)receivingBuffer[0]]
+                        .Receive(receivingBuffer.AsSpan(), client, token);
+
+                    receivingBuffer.Length = 0;
+                }
             }
         }
+        catch (OperationCanceledException) { }
     }
 }
