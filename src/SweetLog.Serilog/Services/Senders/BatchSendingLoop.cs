@@ -18,11 +18,12 @@ public sealed class BatchSendingLoop
 
         try
         {
-            while (await timer.WaitForNextTickAsync(token) && client.State == WebSocketState.Open)
+            while ((buffer.Ram.PendingBatches.Length > 0 || await timer.WaitForNextTickAsync(token)) &&
+                !token.IsCancellationRequested && client.State == WebSocketState.Open)
             {
                 ReadOnlyMemory<byte> batchMemory = buffer.DequeueBatch();
 
-                if (batchMemory.Length <= 17)
+                if (batchMemory.Length <= 22)
                     continue;
 
                 await client.SendAsync(batchMemory, WebSocketMessageType.Binary, true, token);
