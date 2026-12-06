@@ -32,7 +32,7 @@ public sealed class DiskBuffer
 
         stream.Write(buffer);
 
-        Console.WriteLine($"File Length: {stream.Length}");
+        Console.WriteLine($"File Length: {stream.Length}:bytes");
     }
 
     public void Read(string fileName, ref UnsafeConcurrentQueue<Batch> queue)
@@ -45,13 +45,16 @@ public sealed class DiskBuffer
         byte[] bytes = File.ReadAllBytes(filePath);
 
         if (bytes.Length == 0)
+        {
+            Console.WriteLine($"{fileName} have no bytes");
             return;
+        }
 
-        Console.WriteLine($"Read file: {fileName} bytes length: {bytes.Length}");
+        Console.WriteLine($"Read file: {fileName} length: {bytes.Length}:bytes");
 
         batchesDecoder.Decode(bytes, ref queue);
 
-        Console.WriteLine($"Enqued: {queue.Length} batches");
+        Console.WriteLine($"Enqued to Queue: {queue.Length}:batches");
 
         File.WriteAllBytes(filePath, []);
     }

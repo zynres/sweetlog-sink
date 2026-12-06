@@ -34,13 +34,12 @@ public class Sink : ILogEventSink
         int position = 0;
 
         Console.WriteLine($"""
-            Log.Data:                
-             Destination length: {logBuffer.Length},
-             position: {position},
-             prepared size: {preparedLog.Size}, 
-             batch length: {buffer.Ram.CurrentBatchBuffer.Length},
-             TraceId: {preparedLog.TraceId?.ToHexString() ?? "null"},
-             SpanId: {preparedLog.SpanId?.ToHexString() ?? "null"}
+              Log.Data:                
+            Destination length: {logBuffer.Length},
+            prepared size: {preparedLog.Size}, 
+            batch length: {buffer.Ram.CurrentBatchBuffer.Length},
+            TraceId: {preparedLog.TraceId?.ToHexString() ?? "null"},
+            SpanId: {preparedLog.SpanId?.ToHexString() ?? "null"}
         """);
 
         try
@@ -57,6 +56,8 @@ public class Sink : ILogEventSink
 
         buffer.Ram.CurrentBatchHeaders.LogsCount++;
 
-        Console.WriteLine($"log writed in batch logs count: {buffer.Ram.CurrentBatchHeaders.LogsCount} and batch length: {buffer.Ram.CurrentBatchBuffer.Length}");
+        Console.WriteLine($@"Log writed in batch: 
+            Count: {buffer.Ram.CurrentBatchHeaders.LogsCount}:logs 
+            Length: {buffer.Ram.CurrentBatchBuffer.Length}:byte");
     }
 }
