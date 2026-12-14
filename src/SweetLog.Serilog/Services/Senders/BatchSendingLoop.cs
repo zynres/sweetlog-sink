@@ -18,17 +18,24 @@ public sealed class BatchSendingLoop
 
         try
         {
-            while ((buffer.Ram.PendingBatches.Length > 0 || await timer.WaitForNextTickAsync(token)) &&
-                !token.IsCancellationRequested && client.State == WebSocketState.Open)
+            await timer.WaitForNextTickAsync(token);
+
+            while (!token.IsCancellationRequested && client.State == WebSocketState.Open)
             {
                 ReadOnlyMemory<byte> batchMemory = buffer.DequeueBatch();
 
-                if (batchMemory.Length <= 22)
-                    continue;
+                if (batchMemory.Length != 0)
+                {
+                    await client.SendAsync(batchMemory, WebSocketMessageType.Binary, true, token);
 
-                await client.SendAsync(batchMemory, WebSocketMessageType.Binary, true, token);
+                    // Console.WriteLine($"Bytes Sended: {batchMemory.Length}:bytes");
+                }
 
-                Console.WriteLine($"Bytes Sended: {batchMemory.Length}");
+                if (buffer.Ram.PendingBatches.Length == 0)
+                {
+                    if (!await timer.WaitForNextTickAsync(token))
+                        break;
+                }
             }
         }
         catch (OperationCanceledException) { }
