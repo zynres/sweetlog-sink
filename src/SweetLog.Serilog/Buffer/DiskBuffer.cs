@@ -1,9 +1,7 @@
 using SweetLib.Collections.Unsafe.Concurrent.Queue;
-using SweetLib.Collections.Unsafe.Array;
+using SweetLog.Serilog.Services.Decoders;
 using Microsoft.Extensions.Hosting;
 using SweetLog.Serilog.Common.Data;
-using System.Buffers.Binary;
-using SweetLog.Serilog.Services.Decoders;
 
 namespace SweetLog.Serilog.Buffer;
 

@@ -72,6 +72,8 @@ public sealed class RamBuffer
 
     public void PrepareBatchForResending(ref SavedBatch saved)
     {
+        saved.Timestamp = DateTime.UtcNow;
+
         Span<byte> destination = saved.Batch.Bytes.AsSpan();
 
         destination[1] = ++saved.ResendingCount;
@@ -157,5 +159,6 @@ public sealed class RamBuffer
 
         CurrentBatchHeaders.LogsCount = 0;
         CurrentBatchHeaders.Id = nextBatchId;
+        CurrentBatchHeaders.IsComplete = false;
     }
 }

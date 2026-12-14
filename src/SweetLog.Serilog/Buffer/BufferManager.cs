@@ -16,6 +16,9 @@ public sealed unsafe class BufferManager
     private readonly BatchSender batchSender;
     private readonly SinkOptions options;
 
+    public long SentBatches = 0;
+    public long SentBytes = 0;
+
     public BufferManager(RamBuffer ram, DiskBuffer disk, ConfigurationManager configurationManager, BatchSender batchSender, SinkOptions options)
     {
         Disk = disk;
@@ -25,27 +28,25 @@ public sealed unsafe class BufferManager
         this.batchSender = batchSender;
         this.options = options;
 
-        ram.InitializeBatch(configurationManager.Data.NextBatchId + 1);
+        ram.InitializeBatch(configurationManager.Data.NextBatchId);
         disk.Read("remained_batches.bin", ref ram.PendingBatches);
     }
 
     public void FlushBatch()
     {
-        if (Ram.CurrentBatchBuffer.Length > 22)
-        {
-            Console.WriteLine($"Batch: {Ram.CurrentBatchBuffer.Length}:bytes is enquing to PendingBatches: {Ram.PendingBatches.Length}");
+        // Console.WriteLine($"Batch: {Ram.CurrentBatchBuffer.Length}:bytes is enquing to PendingBatches: {Ram.PendingBatches.Length}:batches");
 
-            EnqueueBatch();
-        }
+        EnqueueBatch();
     }
 
     public void ResizeBuffer(int newCapacity)
     {
+        // Must to send new configuration with new batch size
         Ram.CurrentBatchBuffer.Dispose();
 
         Ram.CurrentBatchBuffer = new UnsafeList<byte>((uint)newCapacity + 22);
 
-        Ram.InitializeBatch(configurationManager.Data.NextBatchId + 1);
+        Ram.InitializeBatch(configurationManager.Data.NextBatchId);
     }
 
     private void EnqueueBatch()
@@ -61,13 +62,15 @@ public sealed unsafe class BufferManager
 
         Ram.PendingBatches.Enqueue(batch);
 
-        Ram.InitializeBatch(configurationManager.Data.NextBatchId + 1);
+        Ram.InitializeBatch(configurationManager.Data.NextBatchId);
     }
 
-    public Memory<byte> DequeueBatch()
+    public ReadOnlyMemory<byte> DequeueBatch()
     {
         if (Ram.SavedBatches.Length == 64)
-            return null;
+        {
+            return ReadOnlyMemory<byte>.Empty;
+        }
 
         if (Ram.PendingBatches.TryDequeue(out Batch batch))
         {
@@ -81,10 +84,16 @@ public sealed unsafe class BufferManager
 
             var memoryManager = new UnmanagedMemoryManager<byte>(batch.Bytes.Data, (int)batch.Bytes.Length);
 
+            Interlocked.Add(ref SentBatches, 1);
+            Interlocked.Add(ref SentBytes, batch.Bytes.Length);
+
             return memoryManager.Memory;
         }
         else if (Ram.CurrentBatchBuffer.Length > 22)
         {
+            Ram.CurrentBatchHeaders.IsComplete = true;
+
+            /* 
             EnqueueBatch();
 
             if (Ram.PendingBatches.TryDequeue(out Batch enquedBatch))
@@ -100,12 +109,12 @@ public sealed unsafe class BufferManager
                 var memoryManager = new UnmanagedMemoryManager<byte>(enquedBatch.Bytes.Data, (int)enquedBatch.Bytes.Length);
 
                 return memoryManager.Memory;
-            }
+            }*/
 
-            return null;
+            return ReadOnlyMemory<byte>.Empty;
         }
 
-        return null;
+        return ReadOnlyMemory<byte>.Empty;
     }
 
     public void DeleteSavedBatches(in ReceivedHeartbeat ack, CancellationToken token)
@@ -220,9 +229,13 @@ public sealed unsafe class BufferManager
 
     public void SaveRemainedBatches()
     {
+        byte isSaved = 0;
+
         if (Ram.CurrentBatchBuffer.Length > 22)
         {
             var bytes = Ram.SerializeBatch();
+
+            isSaved = 1;
 
             try
             {
@@ -267,16 +280,18 @@ public sealed unsafe class BufferManager
         if (batchSender.SheduledBatches.Length != 0)
             Disk.Append("remained_batches.bin", batchSender.SheduledBatches.AsSpan());
 
-        Console.WriteLine($@"Batches were as marked:
+        Console.WriteLine($"""
+        Batches were as marked:
+            CurrentBatch: {isSaved}:batch    
             Pending: {Ram.PendingBatches.Length}:batches 
             Saved: {Ram.SavedBatches.Length}:batches
-            Appended to disk");
+            Appended to disk
+        """);
     }
 
     public void Dispose()
     {
-        batchSender.SheduledBatches.Dispose();
-        configurationManager.Dispose();
+        batchSender.Dispose();
         Ram.Dispose();
     }
 }
