@@ -43,4 +43,9 @@ public sealed class BatchSender
 
         SheduledBatches.Length = 0;
     }
+
+    public void Dispose()
+    {
+        SheduledBatches.Dispose();
+    }
 }
