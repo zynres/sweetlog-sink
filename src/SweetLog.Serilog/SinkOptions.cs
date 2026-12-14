@@ -15,9 +15,9 @@ public sealed class SinkOptions
         TimeSpan.FromSeconds(1);
 
     public TimeSpan HeartbeatInterval { get; set; } =
-        TimeSpan.FromSeconds(5);
+        TimeSpan.FromSeconds(2);
 
     // if not: resended
     public TimeSpan AckAwaitingTime { get; set; } =
-        TimeSpan.FromSeconds(10);
+        TimeSpan.FromMinutes(1);
 }
