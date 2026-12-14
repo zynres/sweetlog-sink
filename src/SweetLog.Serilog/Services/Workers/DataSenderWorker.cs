@@ -4,13 +4,15 @@ using SweetLib.Collections.Unsafe.List;
 using SweetLog.Serilog.Common.Enums;
 using Microsoft.Extensions.Hosting;
 using SweetLib.Collections.Unsafe;
-using System.Net.WebSockets;
 using SweetLog.Serilog.Buffer;
+using System.Net.WebSockets;
+using Serilog;
 
 namespace SweetLog.Serilog.Services.Workers;
 
 public class DataSenderWorker : BackgroundService
 {
+    private readonly ConfigurationManager configuration;
     private readonly SinkOptions options;
 
     private readonly HeartbeatSendingLoop heartbeatLoop;
@@ -24,8 +26,9 @@ public class DataSenderWorker : BackgroundService
     private UnsafeList<byte> receivingBuffer;
     private readonly Memory<byte> receivingMemory;
 
-    public DataSenderWorker(SinkOptions options, HeartbeatSendingLoop heartbeatLoop, BufferManager buffer, BatchSendingLoop batchLoop, BatchSender batchSender, IEnumerable<IReceiver> receivers)
+    public DataSenderWorker(ConfigurationManager configuration, SinkOptions options, HeartbeatSendingLoop heartbeatLoop, BufferManager buffer, BatchSendingLoop batchLoop, BatchSender batchSender, IEnumerable<IReceiver> receivers)
     {
+        this.configuration = configuration;
         this.options = options;
 
         this.heartbeatLoop = heartbeatLoop;
@@ -136,8 +139,11 @@ public class DataSenderWorker : BackgroundService
     {
         await base.StopAsync(token);
 
+        Log.CloseAndFlush();
+
         try
         {
+            configuration.SetConfiguration();
             buffer.SaveRemainedBatches();
         }
         finally
@@ -172,10 +178,18 @@ public class DataSenderWorker : BackgroundService
 
                 if (result.EndOfMessage)
                 {
-                    await receivers[(MessageType)receivingBuffer[0]]
-                        .Receive(receivingBuffer.AsSpan(), client, token);
+                    try
+                    {
+                        if (receivingBuffer.Length == 0)
+                            continue;
 
-                    receivingBuffer.Length = 0;
+                        await receivers[(MessageType)receivingBuffer[0]]
+                            .Receive(receivingBuffer.AsSpan(), client, token);
+                    }
+                    finally
+                    {
+                        receivingBuffer.Length = 0;
+                    }
                 }
             }
         }
