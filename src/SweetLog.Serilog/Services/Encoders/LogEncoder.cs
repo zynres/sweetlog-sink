@@ -11,7 +11,7 @@ public sealed class LogEncoder
     public PreparedLog GetPreparedLog(LogEvent logEvent)
     {
         string message = logEvent.MessageTemplate.Render(logEvent.Properties);
-        string? exception = logEvent.Exception?.ToString();
+        string exception = logEvent.Exception?.ToString() ?? "";
 
         PreparedLog preparedLog = new()
         {
@@ -19,9 +19,9 @@ public sealed class LogEncoder
             SpanId = logEvent.SpanId,
             Timestamp = logEvent.Timestamp.ToUnixTimeMilliseconds(),
             Level = (byte)logEvent.Level,
-            MessageByteCount = string.IsNullOrEmpty(exception) == true ? 0 : Encoding.UTF8.GetByteCount(message),
+            MessageByteCount = Encoding.UTF8.GetByteCount(message),
             Message = message,
-            ExceptionByteCount = string.IsNullOrEmpty(exception) == true ? 0 : Encoding.UTF8.GetByteCount(exception),
+            ExceptionByteCount = Encoding.UTF8.GetByteCount(exception),
             Exception = exception,
             Properties = new PreparedProperty[logEvent.Properties.Count]
         };
@@ -193,32 +193,24 @@ public sealed class LogEncoder
                 return Encoding.UTF8.GetByteCount(str);
 
             case int:
-                type = PropertyType.Int32;
-                return 4;
+                type = PropertyType.Int64;
+                return 8;
 
             case uint:
-                type = PropertyType.UInt32;
-                return 4;
+                type = PropertyType.Int64;
+                return 8;
 
             case long:
                 type = PropertyType.Int64;
                 return 8;
 
-            case ulong:
-                type = PropertyType.UInt64;
+            case float:
+                type = PropertyType.Double;
                 return 8;
-
-            case bool:
-                type = PropertyType.Boolean;
-                return 1;
 
             case double:
                 type = PropertyType.Double;
                 return 8;
-
-            case float:
-                type = PropertyType.Float;
-                return 4;
 
             case Guid:
                 type = PropertyType.Guid;
@@ -240,44 +232,16 @@ public sealed class LogEncoder
 
         switch (property.Type)
         {
-            case PropertyType.Int32:
-                BinaryPrimitives.WriteInt32LittleEndian(
-                    destination,
-                    (int)scalar.Value!);
-                break;
-
             case PropertyType.Int64:
                 BinaryPrimitives.WriteInt64LittleEndian(
                     destination,
-                    (long)scalar.Value!);
-                break;
-
-            case PropertyType.UInt32:
-                BinaryPrimitives.WriteUInt32LittleEndian(
-                    destination,
-                    (uint)scalar.Value!);
-                break;
-
-            case PropertyType.UInt64:
-                BinaryPrimitives.WriteUInt64LittleEndian(
-                    destination,
-                    (ulong)scalar.Value!);
+                    Convert.ToInt64(scalar.Value!));
                 break;
 
             case PropertyType.Double:
                 BinaryPrimitives.WriteDoubleLittleEndian(
                     destination,
-                    (double)scalar.Value!);
-                break;
-
-            case PropertyType.Float:
-                BinaryPrimitives.WriteSingleLittleEndian(
-                    destination,
-                    (float)scalar.Value!);
-                break;
-
-            case PropertyType.Boolean:
-                destination[0] = (bool)scalar.Value! ? (byte)1 : (byte)0;
+                    Convert.ToDouble(scalar.Value!));
                 break;
 
             case PropertyType.Guid:
@@ -285,11 +249,12 @@ public sealed class LogEncoder
                 break;
 
             case PropertyType.String:
-                if (property.ValueByteCount > 0)
-                    Encoding.UTF8.GetBytes((string)scalar.Value!, destination);
+                Encoding.UTF8.GetBytes((string)scalar.Value!, destination);
                 break;
+
             case PropertyType.Null:
                 break;
+
             default:
                 throw new NotSupportedException(
                     $"Unsupported property type: {property.Type}");
