@@ -21,9 +21,13 @@ public class Sink : ILogEventSink
     {
         PreparedLog preparedLog = encoder.GetPreparedLog(logEvent);
 
+        if (buffer.Ram.CurrentBatchHeaders.IsComplete)
+            buffer.FlushBatch();
+
         if (preparedLog.Size + buffer.Ram.CurrentBatchBuffer.Length > buffer.Ram.CurrentBatchBuffer.Capacity)
         {
-            buffer.FlushBatch();
+            if (buffer.Ram.CurrentBatchBuffer.Length > 22)
+                buffer.FlushBatch();
 
             if (preparedLog.Size > buffer.Ram.CurrentBatchBuffer.Capacity)
                 buffer.ResizeBuffer(preparedLog.Size);
@@ -33,31 +37,18 @@ public class Sink : ILogEventSink
 
         int position = 0;
 
-        Console.WriteLine($"""
-              Log.Data:                
-            Destination length: {logBuffer.Length},
-            prepared size: {preparedLog.Size}, 
-            batch length: {buffer.Ram.CurrentBatchBuffer.Length},
-            TraceId: {preparedLog.TraceId?.ToHexString() ?? "null"},
-            SpanId: {preparedLog.SpanId?.ToHexString() ?? "null"}
-        """);
-
         try
         {
             encoder.Encode(in preparedLog, logBuffer, ref position);
+
+            buffer.Ram.CurrentBatchBuffer.Length += (uint)position;
+
+            buffer.Ram.CurrentBatchHeaders.LogsCount++;
         }
         catch (Exception ex)
         {
             Console.WriteLine($"Exception from encoding: {ex}");
             throw;
         }
-
-        buffer.Ram.CurrentBatchBuffer.Length += (uint)position;
-
-        buffer.Ram.CurrentBatchHeaders.LogsCount++;
-
-        Console.WriteLine($@"Log writed in batch: 
-            Count: {buffer.Ram.CurrentBatchHeaders.LogsCount}:logs 
-            Length: {buffer.Ram.CurrentBatchBuffer.Length}:byte");
     }
 }
