@@ -7,11 +7,13 @@ namespace SweetLog.Serilog.Services.Senders;
 
 public sealed class HeartbeatSendingLoop : IDisposable
 {
+    private readonly ConfigurationManager configuration;
     private readonly HeartbeatEncoder encoder;
     private UnsafeArray<byte> buffer;
 
-    public HeartbeatSendingLoop(HeartbeatEncoder encoder)
+    public HeartbeatSendingLoop(ConfigurationManager configuration, HeartbeatEncoder encoder)
     {
+        this.configuration = configuration;
         this.encoder = encoder;
 
         buffer = new UnsafeArray<byte>(1 + 8); // 1 messageType, 8 timestamp
@@ -25,11 +27,21 @@ public sealed class HeartbeatSendingLoop : IDisposable
         {
             while (await timer.WaitForNextTickAsync(token) && !token.IsCancellationRequested && client.State == WebSocketState.Open)
             {
+                configuration.SetConfiguration();
+
                 ReadOnlyMemory<byte> heartbeatMemory = BeatHeart();
 
                 await client.SendAsync(heartbeatMemory, WebSocketMessageType.Binary, true, token);
 
                 Console.WriteLine("Heartbeat Sended");
+
+                long allocated = Interlocked.Read(ref MemoryStats.Allocated);
+                long freed = Interlocked.Read(ref MemoryStats.Freed);
+
+                Console.WriteLine($""" 
+                    [MemoryStats]
+                     allocated: {allocated} | freed: {freed} | currently allocated: {allocated - freed}
+                    """);
             }
         }
         catch (OperationCanceledException) { }
@@ -53,5 +65,13 @@ public sealed class HeartbeatSendingLoop : IDisposable
     public void Dispose()
     {
         buffer.Dispose();
+
+        long allocated = Interlocked.Read(ref MemoryStats.Allocated);
+        long freed = Interlocked.Read(ref MemoryStats.Freed);
+
+        Console.WriteLine($""" 
+            [MemoryStats]
+             allocated: {allocated} | freed: {freed} | currently allocated: {allocated - freed}
+            """);
     }
 }
