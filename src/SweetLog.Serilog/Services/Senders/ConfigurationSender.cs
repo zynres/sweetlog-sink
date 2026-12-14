@@ -37,6 +37,8 @@ public sealed class ConfigurationSender
             await client.SendAsync(memory, WebSocketMessageType.Binary, true, token);
 
             Console.WriteLine("Configuration Sended");
+
+            buffer.Dispose();
         }
         catch (OperationCanceledException) { }
     }
