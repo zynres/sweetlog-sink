@@ -6,7 +6,7 @@ namespace SweetLog.Serilog.Services;
 
 public sealed class ConfigurationManager
 {
-    public Configuration Data = new();
+    public Configuration Data { get; private set; } = new();
 
     private readonly string fileName = "sweetlog.json";
     private readonly string filePath;
@@ -20,37 +20,38 @@ public sealed class ConfigurationManager
         Data = GetOrCreateConfiguration();
     }
 
-    public void Dispose() =>
-        SetConfiguration();
-
     public Configuration GetOrCreateConfiguration()
     {
         Data = GetConfiguration() ?? CreateConfiguration();
+
+        if (Data.NextBatchId == 0)
+            Data.NextBatchId = 1;
 
         return Data;
     }
 
     public Configuration? GetConfiguration()
     {
-        if (!File.Exists(filePath))
-            return null;
-
-        string json = File.ReadAllText(filePath);
-
-        if (string.IsNullOrWhiteSpace(json))
-            return null;
-
-        return JsonSerializer.Deserialize<Configuration>(json, new JsonSerializerOptions
+        lock (this)
         {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            WriteIndented = true
-        });
+            if (!File.Exists(filePath))
+                return null;
+
+            string json = File.ReadAllText(filePath);
+
+            if (string.IsNullOrWhiteSpace(json))
+                return null;
+
+            return JsonSerializer.Deserialize<Configuration>(json, new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                WriteIndented = true
+            });
+        }
     }
 
     public Configuration CreateConfiguration()
     {
-        Data.NextBatchId = 0;
-
         WriteTextToFile(Data);
 
         return Data;
@@ -60,23 +61,26 @@ public sealed class ConfigurationManager
     {
         if (!File.Exists(filePath))
             CreateConfiguration();
-
-        WriteTextToFile(Data);
+        else
+            WriteTextToFile(Data);
     }
 
     private void WriteTextToFile(Configuration configuration)
     {
-        var json = JsonSerializer.Serialize(configuration, new JsonSerializerOptions
+        lock (this)
         {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            WriteIndented = true
-        });
+            var json = JsonSerializer.Serialize(configuration, new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                WriteIndented = true
+            });
 
-        Console.WriteLine($"""
-            WriteJsonTo: {filePath}:
+            Console.WriteLine($"""
+            WriteJsonTo:{filePath}:
             {json}
             """);
 
-        File.WriteAllText(filePath, json);
+            File.WriteAllText(filePath, json);
+        }
     }
 }
