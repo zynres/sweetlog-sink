@@ -6,6 +6,4 @@ public struct BatchHeaders
 
     public long Timestamp;
     public uint LogsCount;
-
-    public bool IsComplete;
 }

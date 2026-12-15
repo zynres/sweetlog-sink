@@ -1,9 +1,8 @@
 using SweetLog.Serilog.Services.Senders;
-using SweetLib.Collections.Unsafe.Array;
-using SweetLib.Collections.Unsafe.List;
 using SweetLog.Serilog.Common.Data;
 using SweetLib.Collections.Unsafe;
 using SweetLog.Serilog.Services;
+using SweetLib.Memory.Unsafe;
 
 namespace SweetLog.Serilog.Buffer;
 
@@ -15,6 +14,10 @@ public sealed unsafe class BufferManager
     private readonly ConfigurationManager configurationManager;
     private readonly BatchSender batchSender;
     private readonly SinkOptions options;
+
+    public SemaphoreSlim BatchAvailable = new(0, 1);
+
+    public readonly Lock Sync = new();
 
     public long SentBatches = 0;
     public long SentBytes = 0;
@@ -34,9 +37,21 @@ public sealed unsafe class BufferManager
 
     public void FlushBatch()
     {
-        // Console.WriteLine($"Batch: {Ram.CurrentBatchBuffer.Length}:bytes is enquing to PendingBatches: {Ram.PendingBatches.Length}:batches");
+        try
+        {
+            EnqueueBatch();
 
-        EnqueueBatch();
+            BatchAvailable.Release();
+        }
+        catch (SemaphoreFullException) { }
+    }
+
+    public void FlushBatchForcibly()
+    {
+        lock (Sync)
+        {
+            EnqueueBatch();
+        }
     }
 
     public void ResizeBuffer(int newCapacity)
@@ -88,30 +103,6 @@ public sealed unsafe class BufferManager
             Interlocked.Add(ref SentBytes, batch.Bytes.Length);
 
             return memoryManager.Memory;
-        }
-        else if (Ram.CurrentBatchBuffer.Length > 22)
-        {
-            Ram.CurrentBatchHeaders.IsComplete = true;
-
-            /* 
-            EnqueueBatch();
-
-            if (Ram.PendingBatches.TryDequeue(out Batch enquedBatch))
-            {
-                var saved = new SavedBatch()
-                {
-                    ResendingCount = batch.ResendingCount,
-                    Timestamp = DateTime.UtcNow,
-                    Batch = enquedBatch,
-                };
-                Ram.SavedBatches.Add(saved);
-
-                var memoryManager = new UnmanagedMemoryManager<byte>(enquedBatch.Bytes.Data, (int)enquedBatch.Bytes.Length);
-
-                return memoryManager.Memory;
-            }*/
-
-            return ReadOnlyMemory<byte>.Empty;
         }
 
         return ReadOnlyMemory<byte>.Empty;

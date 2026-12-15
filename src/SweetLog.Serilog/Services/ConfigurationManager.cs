@@ -8,6 +8,8 @@ public sealed class ConfigurationManager
 {
     public Configuration Data { get; private set; } = new();
 
+    private readonly Lock sync = new();
+
     private readonly string fileName = "sweetlog.json";
     private readonly string filePath;
 
@@ -32,7 +34,7 @@ public sealed class ConfigurationManager
 
     public Configuration? GetConfiguration()
     {
-        lock (this)
+        lock (sync)
         {
             if (!File.Exists(filePath))
                 return null;
