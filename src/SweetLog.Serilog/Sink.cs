@@ -19,36 +19,36 @@ public class Sink : ILogEventSink
 
     public void Emit(LogEvent logEvent)
     {
-        PreparedLog preparedLog = encoder.GetPreparedLog(logEvent);
-
-        if (buffer.Ram.CurrentBatchHeaders.IsComplete)
-            buffer.FlushBatch();
-
-        if (preparedLog.Size + buffer.Ram.CurrentBatchBuffer.Length > buffer.Ram.CurrentBatchBuffer.Capacity)
+        lock (buffer.Sync)
         {
-            if (buffer.Ram.CurrentBatchBuffer.Length > 22)
-                buffer.FlushBatch();
+            PreparedLog preparedLog = encoder.GetPreparedLog(logEvent);
 
-            if (preparedLog.Size > buffer.Ram.CurrentBatchBuffer.Capacity)
-                buffer.ResizeBuffer(preparedLog.Size);
-        }
+            if (preparedLog.Size + buffer.Ram.CurrentBatchBuffer.Length > buffer.Ram.CurrentBatchBuffer.Capacity)
+            {
+                if (buffer.Ram.CurrentBatchBuffer.Length > 22)
+                    buffer.FlushBatch();
 
-        Span<byte> logBuffer = buffer.Ram.CurrentBatchBuffer.AsWritableSpan();
+                if (preparedLog.Size > buffer.Ram.CurrentBatchBuffer.Capacity)
+                    buffer.ResizeBuffer(preparedLog.Size);
+            }
 
-        int position = 0;
+            Span<byte> logBuffer = buffer.Ram.CurrentBatchBuffer.AsWritableSpan();
 
-        try
-        {
-            encoder.Encode(in preparedLog, logBuffer, ref position);
+            int position = 0;
 
-            buffer.Ram.CurrentBatchBuffer.Length += (uint)position;
+            try
+            {
+                encoder.Encode(in preparedLog, logBuffer, ref position);
 
-            buffer.Ram.CurrentBatchHeaders.LogsCount++;
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Exception from encoding: {ex}");
-            throw;
+                buffer.Ram.CurrentBatchBuffer.Length += (uint)position;
+
+                buffer.Ram.CurrentBatchHeaders.LogsCount++;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Exception from encoding: {ex}");
+                throw;
+            }
         }
     }
 }

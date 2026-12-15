@@ -1,10 +1,10 @@
 using SweetLog.Serilog.Common.Interfaces;
 using SweetLog.Serilog.Services.Senders;
-using SweetLib.Collections.Unsafe.List;
 using SweetLog.Serilog.Common.Enums;
 using Microsoft.Extensions.Hosting;
 using SweetLib.Collections.Unsafe;
 using SweetLog.Serilog.Buffer;
+using SweetLib.Memory.Unsafe;
 using System.Net.WebSockets;
 using Serilog;
 

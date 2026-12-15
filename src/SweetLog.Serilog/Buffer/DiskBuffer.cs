@@ -1,4 +1,4 @@
-using SweetLib.Collections.Unsafe.Concurrent.Queue;
+using SweetLib.Collections.Unsafe.Concurrent;
 using SweetLog.Serilog.Services.Decoders;
 using Microsoft.Extensions.Hosting;
 using SweetLog.Serilog.Common.Data;

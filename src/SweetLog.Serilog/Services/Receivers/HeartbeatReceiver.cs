@@ -1,9 +1,9 @@
 using SweetLog.Serilog.Services.Decoders;
 using SweetLog.Serilog.Common.Interfaces;
-using SweetLib.Collections.Unsafe.List;
 using SweetLog.Serilog.Common.Enums;
 using SweetLib.Collections.Unsafe;
 using SweetLog.Serilog.Buffer;
+using SweetLib.Memory.Unsafe;
 using System.Net.WebSockets;
 
 namespace SweetLog.Serilog.Services.Receivers;

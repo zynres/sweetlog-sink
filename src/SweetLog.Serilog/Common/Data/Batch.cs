@@ -1,4 +1,4 @@
-using SweetLib.Collections.Unsafe.Array;
+using SweetLib.Collections.Unsafe;
 
 namespace SweetLog.Serilog.Common.Data;
 

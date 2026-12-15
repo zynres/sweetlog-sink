@@ -1,6 +1,6 @@
 using SweetLog.Serilog.Services.Encoders;
-using SweetLib.Collections.Unsafe.Array;
 using SweetLib.Collections.Unsafe;
+using SweetLib.Memory.Unsafe;
 using System.Net.WebSockets;
 
 namespace SweetLog.Serilog.Services.Senders;

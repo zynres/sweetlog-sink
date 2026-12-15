@@ -14,7 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
-      <ProjectReference Include="../../../sweetlib-collections/src/SweetLib.Collections/SweetLib.Collections.csproj" />
+      <ProjectReference Include="../../../sweetlib-collections/src/SweetLib/SweetLib.csproj" />
   </ItemGroup>
 
 </Project>

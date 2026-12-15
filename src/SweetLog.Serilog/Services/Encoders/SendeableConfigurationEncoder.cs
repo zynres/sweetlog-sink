@@ -1,5 +1,5 @@
-using SweetLog.Serilog.Common.Data;
 using SweetLog.Serilog.Common.Enums;
+using SweetLog.Serilog.Common.Data;
 using System.Buffers.Binary;
 using System.Text;
 

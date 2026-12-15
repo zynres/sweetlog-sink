@@ -1,5 +1,5 @@
-using System.Net.WebSockets;
 using SweetLog.Serilog.Common.Enums;
+using System.Net.WebSockets;
 
 namespace SweetLog.Serilog.Common.Interfaces;
 
