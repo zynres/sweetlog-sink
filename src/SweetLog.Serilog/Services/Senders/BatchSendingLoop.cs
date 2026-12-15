@@ -16,25 +16,40 @@ public sealed class BatchSendingLoop
     {
         using var timer = new PeriodicTimer(interval);
 
+        Task<bool> timerTask = timer.WaitForNextTickAsync(token).AsTask();
+        Task signalTask = buffer.BatchAvailable.WaitAsync(token);
+
         try
         {
-            await timer.WaitForNextTickAsync(token);
-
             while (!token.IsCancellationRequested && client.State == WebSocketState.Open)
             {
-                ReadOnlyMemory<byte> batchMemory = buffer.DequeueBatch();
+                Task completed = await Task.WhenAny(timerTask, signalTask);
 
-                if (batchMemory.Length != 0)
+                if (completed == timerTask)
                 {
-                    await client.SendAsync(batchMemory, WebSocketMessageType.Binary, true, token);
+                    if (!await timerTask)
+                        break;
 
-                    // Console.WriteLine($"Bytes Sended: {batchMemory.Length}:bytes");
+                    buffer.FlushBatchForcibly();
+
+                    timerTask = timer.WaitForNextTickAsync(token).AsTask();
+                }
+                else
+                {
+                    await signalTask;
+
+                    signalTask = buffer.BatchAvailable.WaitAsync(token);
                 }
 
-                if (buffer.Ram.PendingBatches.Length == 0)
+                while (!token.IsCancellationRequested && client.State == WebSocketState.Open)
                 {
-                    if (!await timer.WaitForNextTickAsync(token))
+                    ReadOnlyMemory<byte> batchMemory = buffer.DequeueBatch();
+
+                    if (batchMemory.Length == 0)
                         break;
+
+                    await client.SendAsync(
+                        batchMemory, WebSocketMessageType.Binary, true, token);
                 }
             }
         }
