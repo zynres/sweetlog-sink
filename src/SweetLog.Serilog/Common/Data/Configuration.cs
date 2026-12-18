@@ -7,5 +7,5 @@ public sealed class Configuration
     public string ApiKey { get; set; } = string.Empty;
 
     public long NextBatchId { get; set; } = 1;
-    public int ReadQuantum { get; set; } = 4;
+    public int ReadQuantum { get; set; } = 2;
 }
