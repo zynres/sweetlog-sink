@@ -158,6 +158,5 @@ public sealed class RamBuffer
 
         CurrentBatchHeaders.LogsCount = 0;
         CurrentBatchHeaders.Id = nextBatchId;
-        CurrentBatchHeaders.IsComplete = false;
     }
 }

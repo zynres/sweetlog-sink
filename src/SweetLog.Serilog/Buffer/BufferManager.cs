@@ -50,6 +50,9 @@ public sealed unsafe class BufferManager
     {
         lock (Sync)
         {
+            if (Ram.CurrentBatchBuffer.Length <= 22)
+                return;
+
             EnqueueBatch();
         }
     }

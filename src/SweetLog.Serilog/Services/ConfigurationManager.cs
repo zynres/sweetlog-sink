@@ -69,7 +69,7 @@ public sealed class ConfigurationManager
 
     private void WriteTextToFile(Configuration configuration)
     {
-        lock (this)
+        lock (sync)
         {
             var json = JsonSerializer.Serialize(configuration, new JsonSerializerOptions
             {

@@ -25,7 +25,8 @@ public sealed class SendeableConfigurationEncoder
                    4 + // apiKeyByteCount
                    apiKey +
                    4 + // batchSize
-                   1;  // maxResendingCount
+                   1 + // maxResendingCount
+                   4;  // readQuantum
 
         return (uint)size;
     }
@@ -69,6 +70,11 @@ public sealed class SendeableConfigurationEncoder
 
         destination[position] = options.MaxResendingCount;
 
-        // position++;
+        position++;
+
+        BinaryPrimitives.WriteInt32LittleEndian(
+            destination[position..], configuration.ReadQuantum);
+
+        // position += 4;
     }
 }
