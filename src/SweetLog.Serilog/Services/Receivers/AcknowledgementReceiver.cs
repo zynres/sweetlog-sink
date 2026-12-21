@@ -8,16 +8,18 @@ using System.Net.WebSockets;
 
 namespace SweetLog.Serilog.Services.Receivers;
 
-public sealed class HeartbeatReceiver : IReceiver
+public sealed class AcknowledgementReceiver : IReceiver
 {
-    public MessageType Type { get; set; } = MessageType.Heartbeat;
+    public MessageType Type { get; set; } = MessageType.Acknowledge;
 
-    private readonly ReceivedHeartbeatDecoder decoder;
+    private readonly ConfigurationManager configurationManager;
+    private readonly ReceivedAckDecoder decoder;
     private readonly BufferManager buffer;
     private readonly SinkOptions options;
 
-    public HeartbeatReceiver(ReceivedHeartbeatDecoder decoder, BufferManager buffer, SinkOptions options)
+    public AcknowledgementReceiver(ConfigurationManager configurationManager, ReceivedAckDecoder decoder, BufferManager buffer, SinkOptions options)
     {
+        this.configurationManager = configurationManager;
         this.decoder = decoder;
         this.options = options;
         this.buffer = buffer;
@@ -27,14 +29,17 @@ public sealed class HeartbeatReceiver : IReceiver
     {
         var received = decoder.Decode(destination);
 
-        Console.WriteLine($"""
-            ReceivedHeartbeat: 
-              LastSequenceId: {received.LastSequenceId}, 
-              Bitmap: {received.Bitmap}, 
-              BitmapBitCount: {received.BitmapBitCount}
+        buffer.DeleteSavedBatches(in received, token);
+
+        long allocated = Interlocked.Read(ref MemoryStats.Allocated);
+        long freed = Interlocked.Read(ref MemoryStats.Freed);
+
+        Console.WriteLine($""" 
+            [MemoryStats]
+             allocated: {allocated} | freed: {freed} | currently allocated: {allocated - freed}
             """);
 
-        buffer.DeleteSavedBatches(in received, token);
+        configurationManager.SetConfiguration();
 
         if (buffer.Ram.PendingResendCount == 0)
             return Task.CompletedTask;
