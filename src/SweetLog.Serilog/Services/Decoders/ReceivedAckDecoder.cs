@@ -3,11 +3,11 @@ using System.Buffers.Binary;
 
 namespace SweetLog.Serilog.Services.Decoders;
 
-public sealed class ReceivedHeartbeatDecoder
+public sealed class ReceivedAckDecoder
 {
-    public ReceivedHeartbeat Decode(ReadOnlySpan<byte> destination)
+    public ReceivedAck Decode(ReadOnlySpan<byte> destination)
     {
-        var heartbeat = new ReceivedHeartbeat();
+        var heartbeat = new ReceivedAck();
 
         int position = 1;
 
@@ -21,9 +21,10 @@ public sealed class ReceivedHeartbeatDecoder
 
         position += 8;
 
-        heartbeat.BitmapBitCount = destination[position];
+        heartbeat.BitmapBitCount = BinaryPrimitives
+            .ReadInt32LittleEndian(destination[position..]);
 
-        // position += 1;
+        // position += 4;
 
         return heartbeat;
     }
