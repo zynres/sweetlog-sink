@@ -6,5 +6,5 @@ public enum MessageType : byte
     AskConf,
     UpdateConf,
     LogBatch,
-    Heartbeat,
+    Acknowledge,
 }
