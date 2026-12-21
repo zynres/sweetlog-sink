@@ -17,6 +17,7 @@ public sealed unsafe class BufferManager
 
     public SemaphoreSlim BatchAvailable = new(0, 1);
 
+    private readonly Lock savedLock = new();
     public readonly Lock Sync = new();
 
     public long SentBatches = 0;
@@ -31,7 +32,7 @@ public sealed unsafe class BufferManager
         this.batchSender = batchSender;
         this.options = options;
 
-        ram.InitializeBatch(configurationManager.Data.NextBatchId);
+        ram.InitializeBatch(Interlocked.Read(in configurationManager.NextBatchId));
         disk.Read("remained_batches.bin", ref ram.PendingBatches);
     }
 
@@ -64,7 +65,7 @@ public sealed unsafe class BufferManager
 
         Ram.CurrentBatchBuffer = new UnsafeList<byte>((uint)newCapacity + 22);
 
-        Ram.InitializeBatch(configurationManager.Data.NextBatchId);
+        Ram.InitializeBatch(Interlocked.Read(in configurationManager.NextBatchId));
     }
 
     private void EnqueueBatch()
@@ -76,18 +77,12 @@ public sealed unsafe class BufferManager
             Bytes = Ram.SerializeBatch()
         };
 
-        long oldBatchId = configurationManager.Data.NextBatchId;
-
-        Interlocked.Increment(ref oldBatchId);
-
-        configurationManager.Data.NextBatchId = oldBatchId;
+        Interlocked.Increment(ref configurationManager.NextBatchId);
 
         Ram.PendingBatches.Enqueue(batch);
 
-        Ram.InitializeBatch(configurationManager.Data.NextBatchId);
+        Ram.InitializeBatch(Interlocked.Read(in configurationManager.NextBatchId));
     }
-
-    private readonly Lock savedLock = new();
 
     public ReadOnlyMemory<byte> DequeueBatch()
     {
@@ -126,7 +121,10 @@ public sealed unsafe class BufferManager
         {
             if (Ram.SavedBatches.Length == 0)
             {
-                Console.WriteLine("SavedBatches is Empty");
+                Console.WriteLine("""
+                    [ReceivedAck]
+                     SavedBatches is Empty
+                    """);
 
                 return;
             }
@@ -138,7 +136,10 @@ public sealed unsafe class BufferManager
              LastSequenceId: {ack.LastSequenceId}
              Bitmap: {ack.Bitmap}
              BitmapBitCount: {ack.BitmapBitCount}
-            SavedBatches: FirstId: {Ram.SavedBatches.Get(0).Batch.Id}, LastId: {Ram.SavedBatches.Get(Ram.SavedBatches.Length - 1).Batch.Id}
+            SavedBatches: 
+             Length: {Ram.SavedBatches.Length}
+             FirstId: {Ram.SavedBatches.Get(0).Batch.Id}, 
+             LastId: {Ram.SavedBatches.Get(Ram.SavedBatches.Length - 1).Batch.Id}
             PendingBatches: {Ram.PendingBatches.Length}
             Index: {index}
             """);

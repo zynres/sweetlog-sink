@@ -8,6 +8,8 @@ public sealed class ConfigurationManager
 {
     public Configuration Data { get; private set; } = new();
 
+    public long NextBatchId = 1;
+
     private readonly Lock sync = new();
 
     private readonly string fileName = "sweetlog.json";
@@ -24,10 +26,13 @@ public sealed class ConfigurationManager
 
     public Configuration GetOrCreateConfiguration()
     {
-        Data = GetConfiguration() ?? CreateConfiguration();
+        Data = GetConfiguration() ?? SetConfiguration();
 
         if (Data.NextBatchId == 0)
+        {
             Data.NextBatchId = 1;
+            NextBatchId = 1;
+        }
 
         return Data;
     }
@@ -44,33 +49,31 @@ public sealed class ConfigurationManager
             if (string.IsNullOrWhiteSpace(json))
                 return null;
 
-            return JsonSerializer.Deserialize<Configuration>(json, new JsonSerializerOptions
+            var conf = JsonSerializer.Deserialize<Configuration>(json, new JsonSerializerOptions
             {
                 PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
                 WriteIndented = true
             });
+
+            NextBatchId = conf.NextBatchId;
+
+            return conf;
         }
     }
 
-    public Configuration CreateConfiguration()
+    public Configuration SetConfiguration()
     {
         WriteTextToFile(Data);
 
         return Data;
     }
 
-    public void SetConfiguration()
-    {
-        if (!File.Exists(filePath))
-            CreateConfiguration();
-        else
-            WriteTextToFile(Data);
-    }
-
     private void WriteTextToFile(Configuration configuration)
     {
         lock (sync)
         {
+            configuration.NextBatchId = NextBatchId;
+
             var json = JsonSerializer.Serialize(configuration, new JsonSerializerOptions
             {
                 PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
