@@ -142,14 +142,12 @@ public sealed class RamBuffer
 
         span[(int)length..].CopyTo(span);
 
-        span[(int)newLength..].Clear();
-
         batches.Length = newLength;
     }
 
     public void InitializeBatch(long nextBatchId)
     {
-        CurrentBatchBuffer.Length = 1  // messageType 
+        CurrentBatchBuffer.Length = 1 // messageType 
                                   + 1 // resendingCount
                                   + 8 // sequenceId 
                                   + 8 // timestamp

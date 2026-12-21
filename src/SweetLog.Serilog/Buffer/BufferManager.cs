@@ -76,150 +76,168 @@ public sealed unsafe class BufferManager
             Bytes = Ram.SerializeBatch()
         };
 
-        configurationManager.Data.NextBatchId++;
+        long oldBatchId = configurationManager.Data.NextBatchId;
+
+        Interlocked.Increment(ref oldBatchId);
+
+        configurationManager.Data.NextBatchId = oldBatchId;
 
         Ram.PendingBatches.Enqueue(batch);
 
         Ram.InitializeBatch(configurationManager.Data.NextBatchId);
     }
 
+    private readonly Lock savedLock = new();
+
     public ReadOnlyMemory<byte> DequeueBatch()
     {
-        if (Ram.SavedBatches.Length == 64)
+        lock (savedLock)
         {
+            if (Ram.SavedBatches.Length == 64)
+            {
+                return ReadOnlyMemory<byte>.Empty;
+            }
+
+            if (Ram.PendingBatches.TryDequeue(out Batch batch))
+            {
+                var saved = new SavedBatch()
+                {
+                    ResendingCount = batch.ResendingCount,
+                    Timestamp = DateTime.UtcNow,
+                    Batch = batch
+                };
+                Ram.SavedBatches.Add(saved);
+
+                var memoryManager = new UnmanagedMemoryManager<byte>(batch.Bytes.Data, (int)batch.Bytes.Length);
+
+                Interlocked.Add(ref SentBatches, 1);
+                Interlocked.Add(ref SentBytes, batch.Bytes.Length);
+
+                return memoryManager.Memory;
+            }
+
             return ReadOnlyMemory<byte>.Empty;
         }
-
-        if (Ram.PendingBatches.TryDequeue(out Batch batch))
-        {
-            var saved = new SavedBatch()
-            {
-                ResendingCount = batch.ResendingCount,
-                Timestamp = DateTime.UtcNow,
-                Batch = batch
-            };
-            Ram.SavedBatches.Add(saved);
-
-            var memoryManager = new UnmanagedMemoryManager<byte>(batch.Bytes.Data, (int)batch.Bytes.Length);
-
-            Interlocked.Add(ref SentBatches, 1);
-            Interlocked.Add(ref SentBytes, batch.Bytes.Length);
-
-            return memoryManager.Memory;
-        }
-
-        return ReadOnlyMemory<byte>.Empty;
     }
 
-    public void DeleteSavedBatches(in ReceivedHeartbeat ack, CancellationToken token)
+    public void DeleteSavedBatches(in ReceivedAck ack, CancellationToken token)
     {
-        if (Ram.SavedBatches.Length == 0)
+        lock (savedLock)
         {
-            Console.WriteLine("SavedBatches is Empty");
-
-            return;
-        }
-
-        int index = Ram.FindBatchIndexById(ack.LastSequenceId);
-
-        Console.WriteLine($"SavedBatches Length: {Ram.SavedBatches.Length}");
-        Console.WriteLine($"Index: {index}");
-
-        int deletedCount = 0;
-
-        if (index != -1)
-        {
-            Ram.RemoveFirstBatches(ref Ram.SavedBatches, (uint)index + 1);
-
-            deletedCount += index + 1;
-
             if (Ram.SavedBatches.Length == 0)
             {
-                Console.WriteLine($"Deleted Count: {deletedCount}");
+                Console.WriteLine("SavedBatches is Empty");
+
                 return;
             }
-        }
 
-        int savedCount = 0;
-        var saveBuffer = new UnsafeList<SavedBatch>(64);
+            int index = Ram.FindBatchIndexById(ack.LastSequenceId);
 
-        for (uint i = 0; i < Ram.SavedBatches.Length; i++)
-        {
-            ref SavedBatch saved = ref Ram.SavedBatches.Get(i);
+            Console.WriteLine($"""
+            [ReceivedAck: Deleting Batches]
+             LastSequenceId: {ack.LastSequenceId}
+             Bitmap: {ack.Bitmap}
+             BitmapBitCount: {ack.BitmapBitCount}
+            SavedBatches: FirstId: {Ram.SavedBatches.Get(0).Batch.Id}, LastId: {Ram.SavedBatches.Get(Ram.SavedBatches.Length - 1).Batch.Id}
+            PendingBatches: {Ram.PendingBatches.Length}
+            Index: {index}
+            """);
 
-            // -1 for converting offset to bit mask: 0 == first bit in bitmap
-            long offset = saved.Batch.Id - ack.LastSequenceId - 1;
+            int deletedCount = 0;
 
-            // checking batch before LastSequenceId or same
-            if (offset < 0)
+            if (index != -1)
             {
-                saved.Batch.Bytes.Dispose();
-                deletedCount++;
-                continue;
+                Ram.RemoveFirstBatches(ref Ram.SavedBatches, (uint)index + 1);
+
+                deletedCount += index + 1;
+
+                if (Ram.SavedBatches.Length == 0)
+                {
+                    Console.WriteLine($"Deleted Count: {deletedCount}");
+                    return;
+                }
             }
 
-            // saving batch in disk and sending batch headers with resendingCount: 4 and logsCount: 0
-            if (saved.ResendingCount >= options.MaxResendingCount)
+            int savedCount = 0;
+            var saveBuffer = new UnsafeList<SavedBatch>(64);
+
+            for (uint i = 0; i < Ram.SavedBatches.Length; i++)
             {
-                var bytes = new UnsafeArray<byte>(22); // batch headers length
+                ref SavedBatch saved = ref Ram.SavedBatches.Get(i);
 
-                System.Buffer.MemoryCopy(
-                    saved.Batch.Bytes.Data, bytes.Data, 22, 18);
+                // -1 for converting offset to bit mask: 0 == first bit in bitmap
+                long offset = saved.Batch.Id - ack.LastSequenceId - 1;
 
-                Disk.Append("unconfirmed_batches.bin", saved.Batch.Bytes.AsSpan());
+                // checking batch before LastSequenceId or same
+                if (offset < 0)
+                {
+                    saved.Batch.Bytes.Dispose();
+                    deletedCount++;
+                    continue;
+                }
 
-                _ = batchSender.SendAsync(bytes, token);
+                // saving batch in disk and sending batch headers with resendingCount: 4 and logsCount: 0
+                if (saved.ResendingCount >= options.MaxResendingCount)
+                {
+                    var bytes = new UnsafeArray<byte>(22); // batch headers length
 
-                saved.Batch.Bytes.Dispose();
+                    System.Buffer.MemoryCopy(
+                        saved.Batch.Bytes.Data, bytes.Data, 22, 18);
 
-                savedCount++;
-                continue;
-            }
+                    Disk.Append("unconfirmed_batches.bin", saved.Batch.Bytes.AsSpan());
 
-            // batches were not sent or were not received from server
-            if (offset >= ack.BitmapBitCount)
-            {
-                // must look to sending time and if > options.AckAwaitingTime
-                TimeSpan period = DateTime.UtcNow - saved.Timestamp;
+                    _ = batchSender.SendAsync(bytes, token);
 
-                if (period > options.AckAwaitingTime)
+                    saved.Batch.Bytes.Dispose();
+
+                    savedCount++;
+                    continue;
+                }
+
+                // batches were not sent or were not received from server
+                if (offset >= ack.BitmapBitCount)
+                {
+                    // must look to sending time and if > options.AckAwaitingTime
+                    TimeSpan period = DateTime.UtcNow - saved.Timestamp;
+
+                    if (period > options.AckAwaitingTime)
+                    {
+                        Ram.PrepareBatchForResending(ref saved);
+
+                        Console.WriteLine($"batch was sent {period}:time ago. ResendingCount: {saved.ResendingCount}");
+
+                        Ram.PendingResendCount++;
+                    }
+
+                    saveBuffer.Add(saved);
+
+                    continue;
+                }
+
+                // were not writed batches in database of server
+                if ((ack.Bitmap & (1UL << (int)offset)) == 0)
                 {
                     Ram.PrepareBatchForResending(ref saved);
 
-                    Console.WriteLine($"batch was sent {period}:time ago. ResendingCount: {saved.ResendingCount}");
+                    saveBuffer.Add(saved);
 
                     Ram.PendingResendCount++;
                 }
-
-                saveBuffer.Add(saved);
-
-                continue;
+                else
+                {
+                    saved.Batch.Bytes.Dispose();
+                    deletedCount++;
+                }
             }
 
-            // were not writed batches in database of server
-            if ((ack.Bitmap & (1UL << (int)offset)) == 0)
-            {
-                Ram.PrepareBatchForResending(ref saved);
+            Ram.SavedBatches.Dispose();
+            Ram.SavedBatches = saveBuffer;
 
-                saveBuffer.Add(saved);
-
-                Ram.PendingResendCount++;
-            }
-            else
-            {
-                saved.Batch.Bytes.Dispose();
-                deletedCount++;
-            }
+            Console.WriteLine($"Pending Resend Count: {Ram.PendingResendCount}");
+            Console.WriteLine($"Deleted Count: {deletedCount}");
+            Console.WriteLine($"Saved Count: {savedCount}");
         }
-
-        Ram.SavedBatches.Dispose();
-        Ram.SavedBatches = saveBuffer;
-
-        Console.WriteLine($"Pending Resend Count: {Ram.PendingResendCount}");
-        Console.WriteLine($"Deleted Count: {deletedCount}");
-        Console.WriteLine($"Saved Count: {savedCount}");
     }
-
 
     public void SaveRemainedBatches()
     {
@@ -257,17 +275,20 @@ public sealed unsafe class BufferManager
             }
         }
 
-        for (uint i = 0; i < Ram.SavedBatches.Length; i++)
+        lock (savedLock)
         {
-            ref var saved = ref Ram.SavedBatches[i].Batch;
+            for (uint i = 0; i < Ram.SavedBatches.Length; i++)
+            {
+                ref var saved = ref Ram.SavedBatches[i].Batch;
 
-            try
-            {
-                Disk.Append("remained_batches.bin", saved.Bytes.AsSpan());
-            }
-            finally
-            {
-                saved.Bytes.Dispose();
+                try
+                {
+                    Disk.Append("remained_batches.bin", saved.Bytes.AsSpan());
+                }
+                finally
+                {
+                    saved.Bytes.Dispose();
+                }
             }
         }
 
