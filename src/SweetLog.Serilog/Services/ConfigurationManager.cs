@@ -78,9 +78,10 @@ public sealed class ConfigurationManager
             });
 
             Console.WriteLine($"""
-            WriteJsonTo:{filePath}:
-            {json}
-            """);
+                [Update Configuration]
+                 ClientName: {configuration.ClientName},
+                 NextBatchId: {configuration.NextBatchId}
+                """);
 
             File.WriteAllText(filePath, json);
         }
