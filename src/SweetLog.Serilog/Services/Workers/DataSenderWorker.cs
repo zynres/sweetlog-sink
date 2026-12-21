@@ -13,29 +13,26 @@ namespace SweetLog.Serilog.Services.Workers;
 public class DataSenderWorker : BackgroundService
 {
     private readonly ConfigurationManager configuration;
+    private readonly BufferManager buffer;
     private readonly SinkOptions options;
 
-    private readonly HeartbeatSendingLoop heartbeatLoop;
     private readonly BatchSendingLoop batchLoop;
     private readonly BatchSender batchSender;
-
-    private readonly BufferManager buffer;
 
     private readonly Dictionary<MessageType, IReceiver> receivers;
 
     private UnsafeList<byte> receivingBuffer;
     private readonly Memory<byte> receivingMemory;
 
-    public DataSenderWorker(ConfigurationManager configuration, SinkOptions options, HeartbeatSendingLoop heartbeatLoop, BufferManager buffer, BatchSendingLoop batchLoop, BatchSender batchSender, IEnumerable<IReceiver> receivers)
+    public DataSenderWorker(ConfigurationManager configuration, SinkOptions options, BufferManager buffer, BatchSendingLoop batchLoop, BatchSender batchSender,
+        IEnumerable<IReceiver> receivers)
     {
         this.configuration = configuration;
         this.options = options;
+        this.buffer = buffer;
 
-        this.heartbeatLoop = heartbeatLoop;
         this.batchSender = batchSender;
         this.batchLoop = batchLoop;
-
-        this.buffer = buffer;
 
         this.receivers = receivers.ToDictionary(selector => selector.Type);
 
@@ -155,15 +152,18 @@ public class DataSenderWorker : BackgroundService
     public override void Dispose()
     {
         receivingBuffer.Dispose();
+
+        long allocated = Interlocked.Read(ref MemoryStats.Allocated);
+        long freed = Interlocked.Read(ref MemoryStats.Freed);
+
+        Console.WriteLine($""" 
+            [MemoryStats]
+             allocated: {allocated} | freed: {freed} | currently allocated: {allocated - freed}
+            """);
     }
 
-    private async Task SendingLoop(ClientWebSocket client, CancellationToken token)
-    {
-        Task batchSendingLoop = batchLoop.SendingLoopAsync(client, options.FlushInterval, token);
-        Task heartbeatSendingLoop = heartbeatLoop.SendingLoopAsync(client, options.HeartbeatInterval, token);
-
-        await Task.WhenAll(batchSendingLoop, heartbeatSendingLoop);
-    }
+    private Task SendingLoop(ClientWebSocket client, CancellationToken token) =>
+        batchLoop.SendingLoopAsync(client, options.FlushInterval, token);
 
     private async Task ReceiveLoop(ClientWebSocket client, CancellationToken token)
     {

@@ -53,6 +53,6 @@ public sealed class BatchSendingLoop
                 }
             }
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 }

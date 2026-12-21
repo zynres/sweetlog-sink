@@ -23,22 +23,20 @@ public static class SinkExtension
         services.AddSingleton(options);
 
         services.AddSingleton<SendeableConfigurationEncoder>();
-        services.AddSingleton<HeartbeatEncoder>();
         services.AddSingleton<LogEncoder>();
 
         services.AddSingleton<UpdatedConfigurationDecoder>();
-        services.AddSingleton<ReceivedHeartbeatDecoder>();
+        services.AddSingleton<ReceivedAckDecoder>();
         services.AddSingleton<BatchesDecoder>();
 
         services.AddSingleton<ConfigurationSender>();
         services.AddSingleton<BatchSender>();
 
-        services.AddSingleton<HeartbeatSendingLoop>();
         services.AddSingleton<BatchSendingLoop>();
 
         services.AddSingleton<IReceiver, ConfigurationUpdatingReceiver>();
         services.AddSingleton<IReceiver, ConfigurationSendingReceiver>();
-        services.AddSingleton<IReceiver, HeartbeatReceiver>();
+        services.AddSingleton<IReceiver, AcknowledgementReceiver>();
 
         services.AddSingleton<ConfigurationManager>();
         services.AddSingleton<BufferManager>();
