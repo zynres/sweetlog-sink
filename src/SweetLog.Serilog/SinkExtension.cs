@@ -30,7 +30,8 @@ public static class SinkExtension
         services.AddSingleton<BatchesDecoder>();
 
         services.AddSingleton<ConfigurationSender>();
-        services.AddSingleton<BatchSender>();
+        services.AddSingleton<EmptyBatchSender>();
+        services.AddSingleton<BatchReSender>();
 
         services.AddSingleton<BatchSendingLoop>();
 

@@ -4,28 +4,22 @@ using System.Net.WebSockets;
 
 namespace SweetLog.Serilog.Services.Senders;
 
-public sealed class BatchSender
+public sealed class EmptyBatchSender
 {
-    public ClientWebSocket clientSocket = null!;
     public UnsafeList<byte> SheduledBatches;
 
-    public BatchSender()
+    public EmptyBatchSender()
     {
         SheduledBatches = new(22); // for sending batch headers
     }
 
-    public void SetSocket(ClientWebSocket clientSocket)
-    {
-        this.clientSocket = clientSocket;
-    }
-
-    public async Task SendAsync(UnsafeArray<byte> bytes, CancellationToken token)
+    public async Task SendAsync(UnsafeArray<byte> bytes, ClientWebSocket socket, CancellationToken token)
     {
         SheduledBatches.AddRange(bytes);
 
         bytes.Dispose();
 
-        if (clientSocket == null || clientSocket.State != WebSocketState.Open)
+        if (socket == null || socket.State != WebSocketState.Open)
             return;
 
         Memory<byte> memory;
@@ -35,7 +29,7 @@ public sealed class BatchSender
             memory = new UnmanagedMemoryManager<byte>(SheduledBatches.Data, (int)SheduledBatches.Length).Memory;
         }
 
-        await clientSocket.SendAsync(
+        await socket.SendAsync(
             memory, WebSocketMessageType.Binary, true, token);
 
         Console.WriteLine($"Sended sheduled bytes: {SheduledBatches.Length}");
