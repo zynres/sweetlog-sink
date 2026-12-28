@@ -34,6 +34,7 @@ public static class SinkExtension
         services.AddSingleton<BatchReSender>();
 
         services.AddSingleton<BatchSendingLoop>();
+        services.AddSingleton<ReceivingLoop>();
 
         services.AddSingleton<IReceiver, ConfigurationUpdatingReceiver>();
         services.AddSingleton<IReceiver, ConfigurationSendingReceiver>();

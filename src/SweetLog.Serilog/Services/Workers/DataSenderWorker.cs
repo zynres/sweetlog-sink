@@ -1,8 +1,6 @@
-using SweetLog.Serilog.Common.Interfaces;
+using SweetLog.Serilog.Services.Receivers;
 using SweetLog.Serilog.Services.Senders;
-using SweetLog.Serilog.Common.Enums;
 using Microsoft.Extensions.Hosting;
-using SweetLib.Collections.Unsafe;
 using SweetLog.Serilog.Buffer;
 using SweetLib.Memory.Unsafe;
 using System.Net.WebSockets;
@@ -16,32 +14,19 @@ public class DataSenderWorker : BackgroundService
     private readonly BufferManager buffer;
     private readonly SinkOptions options;
 
-    private readonly BatchSendingLoop batchLoop;
     private readonly BatchReSender batchReSender;
+    private readonly BatchSendingLoop batchLoop;
+    private readonly ReceivingLoop receiveLoop;
 
-    private readonly Dictionary<MessageType, IReceiver> receivers;
-
-    private UnsafeList<byte> receivingBuffer;
-    private readonly Memory<byte> receivingMemory;
-
-    public DataSenderWorker(ConfigurationManager configuration, SinkOptions options, BufferManager buffer, BatchSendingLoop batchLoop, BatchReSender batchReSender, IEnumerable<IReceiver> receivers)
+    public DataSenderWorker(ConfigurationManager configuration, SinkOptions options, BufferManager buffer, ReceivingLoop receiveLoop, BatchSendingLoop batchLoop, BatchReSender batchReSender)
     {
         this.configuration = configuration;
         this.options = options;
         this.buffer = buffer;
 
         this.batchReSender = batchReSender;
+        this.receiveLoop = receiveLoop;
         this.batchLoop = batchLoop;
-
-        this.receivers = receivers.ToDictionary(selector => selector.Type);
-
-        receivingBuffer = new UnsafeList<byte>(22);
-
-        unsafe
-        {
-            receivingMemory = new UnmanagedMemoryManager<byte>(
-                    receivingBuffer.Data, (int)receivingBuffer.Capacity).Memory;
-        }
     }
 
     protected override async Task ExecuteAsync(CancellationToken token)
@@ -163,34 +148,6 @@ public class DataSenderWorker : BackgroundService
     private Task SendingLoop(ClientWebSocket client, CancellationToken token) =>
         batchLoop.SendingLoopAsync(client, options.FlushInterval, token);
 
-    private async Task ReceiveLoop(ClientWebSocket client, CancellationToken token)
-    {
-        try
-        {
-            while (!token.IsCancellationRequested && client.State == WebSocketState.Open)
-            {
-                var result = await client.ReceiveAsync(
-                    receivingMemory[(int)receivingBuffer.Length..], token);
-
-                receivingBuffer.Length += (uint)result.Count;
-
-                if (result.EndOfMessage)
-                {
-                    try
-                    {
-                        if (receivingBuffer.Length == 0)
-                            continue;
-
-                        await receivers[(MessageType)receivingBuffer[0]]
-                            .Receive(receivingBuffer.AsSpan(), client, token);
-                    }
-                    finally
-                    {
-                        receivingBuffer.Length = 0;
-                    }
-                }
-            }
-        }
-        catch (OperationCanceledException) { }
-    }
+    private Task ReceiveLoop(ClientWebSocket client, CancellationToken token) =>
+        receiveLoop.ReceivingLoopAsync(client, token);
 }
