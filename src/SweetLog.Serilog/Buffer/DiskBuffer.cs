@@ -50,7 +50,7 @@ public sealed class DiskBuffer
 
         Console.WriteLine($"Read file: {fileName} length: {bytes.Length}:bytes");
 
-        batchesDecoder.Decode(bytes, ref queue);
+        batchesDecoder.Decode(bytes.AsSpan(), ref queue);
 
         Console.WriteLine($"Enqued to Queue: {queue.Length}:batches");
 

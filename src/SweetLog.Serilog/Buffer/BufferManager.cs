@@ -3,6 +3,7 @@ using SweetLog.Serilog.Common.Data;
 using SweetLib.Collections.Unsafe;
 using SweetLog.Serilog.Services;
 using SweetLib.Memory.Unsafe;
+using System.Net.WebSockets;
 
 namespace SweetLog.Serilog.Buffer;
 
@@ -12,7 +13,7 @@ public sealed unsafe class BufferManager
     public readonly RamBuffer Ram;
 
     private readonly ConfigurationManager configurationManager;
-    private readonly BatchSender batchSender;
+    private readonly EmptyBatchSender emptySender;
     private readonly SinkOptions options;
 
     public SemaphoreSlim BatchAvailable = new(0, 1);
@@ -20,16 +21,13 @@ public sealed unsafe class BufferManager
     private readonly Lock savedLock = new();
     public readonly Lock Sync = new();
 
-    public long SentBatches = 0;
-    public long SentBytes = 0;
-
-    public BufferManager(RamBuffer ram, DiskBuffer disk, ConfigurationManager configurationManager, BatchSender batchSender, SinkOptions options)
+    public BufferManager(RamBuffer ram, DiskBuffer disk, ConfigurationManager configurationManager, EmptyBatchSender emptySender, SinkOptions options)
     {
         Disk = disk;
         Ram = ram;
 
         this.configurationManager = configurationManager;
-        this.batchSender = batchSender;
+        this.emptySender = emptySender;
         this.options = options;
 
         ram.InitializeBatch(Interlocked.Read(in configurationManager.NextBatchId));
@@ -105,9 +103,6 @@ public sealed unsafe class BufferManager
 
                 var memoryManager = new UnmanagedMemoryManager<byte>(batch.Bytes.Data, (int)batch.Bytes.Length);
 
-                Interlocked.Add(ref SentBatches, 1);
-                Interlocked.Add(ref SentBytes, batch.Bytes.Length);
-
                 return memoryManager.Memory;
             }
 
@@ -115,7 +110,7 @@ public sealed unsafe class BufferManager
         }
     }
 
-    public void DeleteSavedBatches(in ReceivedAck ack, CancellationToken token)
+    public void DeleteSavedBatches(in ReceivedAck ack, ClientWebSocket socket, CancellationToken token)
     {
         lock (savedLock)
         {
@@ -123,7 +118,7 @@ public sealed unsafe class BufferManager
             {
                 Console.WriteLine("""
                     [ReceivedAck]
-                     SavedBatches is Empty
+                      SavedBatches is Empty
                     """);
 
                 return;
@@ -132,17 +127,17 @@ public sealed unsafe class BufferManager
             int index = Ram.FindBatchIndexById(ack.LastSequenceId);
 
             Console.WriteLine($"""
-            [ReceivedAck: Deleting Batches]
-             LastSequenceId: {ack.LastSequenceId}
-             Bitmap: {ack.Bitmap}
-             BitmapBitCount: {ack.BitmapBitCount}
-            SavedBatches: 
-             Length: {Ram.SavedBatches.Length}
-             FirstId: {Ram.SavedBatches.Get(0).Batch.Id}, 
-             LastId: {Ram.SavedBatches.Get(Ram.SavedBatches.Length - 1).Batch.Id}
-            PendingBatches: {Ram.PendingBatches.Length}
-            Index: {index}
-            """);
+                [ReceivedAck: Deleting Batches]
+                  LastSequenceId: {ack.LastSequenceId}
+                  Bitmap: {ack.Bitmap}
+                  BitmapBitCount: {ack.BitmapBitCount}
+                SavedBatches: 
+                  Length: {Ram.SavedBatches.Length}
+                  FirstId: {Ram.SavedBatches.Get(0).Batch.Id}, 
+                  LastId: {Ram.SavedBatches.Get(Ram.SavedBatches.Length - 1).Batch.Id}
+                  Index: {index}
+                PendingBatches: {Ram.PendingBatches.Length}
+                """);
 
             int deletedCount = 0;
 
@@ -187,7 +182,7 @@ public sealed unsafe class BufferManager
 
                     Disk.Append("unconfirmed_batches.bin", saved.Batch.Bytes.AsSpan());
 
-                    _ = batchSender.SendAsync(bytes, token);
+                    _ = emptySender.SendAsync(bytes, socket, token);
 
                     saved.Batch.Bytes.Dispose();
 
@@ -234,9 +229,11 @@ public sealed unsafe class BufferManager
             Ram.SavedBatches.Dispose();
             Ram.SavedBatches = saveBuffer;
 
-            Console.WriteLine($"Pending Resend Count: {Ram.PendingResendCount}");
-            Console.WriteLine($"Deleted Count: {deletedCount}");
-            Console.WriteLine($"Saved Count: {savedCount}");
+            Console.WriteLine($"""
+                Pending Resend Count: {Ram.PendingResendCount}
+                Deleted Count: {deletedCount}
+                Saved Count: {savedCount}
+                """);
         }
     }
 
@@ -293,21 +290,21 @@ public sealed unsafe class BufferManager
             }
         }
 
-        if (batchSender.SheduledBatches.Length != 0)
-            Disk.Append("remained_batches.bin", batchSender.SheduledBatches.AsSpan());
+        if (emptySender.SheduledBatches.Length != 0)
+            Disk.Append("remained_batches.bin", emptySender.SheduledBatches.AsSpan());
 
         Console.WriteLine($"""
-        Batches were as marked:
-            CurrentBatch: {isSaved}:batch    
-            Pending: {Ram.PendingBatches.Length}:batches 
-            Saved: {Ram.SavedBatches.Length}:batches
-            Appended to disk
-        """);
+            Batches were as marked:
+              CurrentBatch: {isSaved}:batch    
+              Pending: {Ram.PendingBatches.Length}:batches 
+              Saved: {Ram.SavedBatches.Length}:batches
+              Appended to disk
+            """);
     }
 
     public void Dispose()
     {
-        batchSender.Dispose();
+        emptySender.Dispose();
         Ram.Dispose();
     }
 }
