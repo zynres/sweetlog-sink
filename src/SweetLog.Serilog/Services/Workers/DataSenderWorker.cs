@@ -17,21 +17,20 @@ public class DataSenderWorker : BackgroundService
     private readonly SinkOptions options;
 
     private readonly BatchSendingLoop batchLoop;
-    private readonly BatchSender batchSender;
+    private readonly BatchReSender batchReSender;
 
     private readonly Dictionary<MessageType, IReceiver> receivers;
 
     private UnsafeList<byte> receivingBuffer;
     private readonly Memory<byte> receivingMemory;
 
-    public DataSenderWorker(ConfigurationManager configuration, SinkOptions options, BufferManager buffer, BatchSendingLoop batchLoop, BatchSender batchSender,
-        IEnumerable<IReceiver> receivers)
+    public DataSenderWorker(ConfigurationManager configuration, SinkOptions options, BufferManager buffer, BatchSendingLoop batchLoop, BatchReSender batchReSender, IEnumerable<IReceiver> receivers)
     {
         this.configuration = configuration;
         this.options = options;
         this.buffer = buffer;
 
-        this.batchSender = batchSender;
+        this.batchReSender = batchReSender;
         this.batchLoop = batchLoop;
 
         this.receivers = receivers.ToDictionary(selector => selector.Type);
@@ -50,8 +49,6 @@ public class DataSenderWorker : BackgroundService
         while (!token.IsCancellationRequested)
         {
             using var client = new ClientWebSocket();
-
-            batchSender.clientSocket = client;
 
             using var connectionCts =
                 CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -152,6 +149,7 @@ public class DataSenderWorker : BackgroundService
     public override void Dispose()
     {
         receivingBuffer.Dispose();
+        batchReSender.Dispose();
 
         long allocated = Interlocked.Read(ref MemoryStats.Allocated);
         long freed = Interlocked.Read(ref MemoryStats.Freed);
