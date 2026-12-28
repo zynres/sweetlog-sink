@@ -16,5 +16,5 @@ public sealed class SinkOptions
 
     // if not: resended
     public TimeSpan AckAwaitingTime { get; set; } =
-        TimeSpan.FromMinutes(1);
+        TimeSpan.FromSeconds(10);
 }
