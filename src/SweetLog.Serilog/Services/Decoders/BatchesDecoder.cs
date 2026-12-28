@@ -7,9 +7,8 @@ namespace SweetLog.Serilog.Services.Decoders;
 
 public sealed class BatchesDecoder
 {
-    public void Decode(byte[] bytes, ref UnsafeConcurrentQueue<Batch> queue)
+    public void Decode(ReadOnlySpan<byte> destination, ref UnsafeConcurrentQueue<Batch> queue)
     {
-        ReadOnlySpan<byte> destination = bytes.AsSpan();
         int position = 0;
 
         while (position < destination.Length)
@@ -68,7 +67,7 @@ public sealed class BatchesDecoder
 
             position += size;
             batch.Bytes = new UnsafeArray<byte>((uint)size);
-            bytes.AsSpan(position - size, size).CopyTo(batch.Bytes.AsSpan());
+            destination.Slice(position - size, size).CopyTo(batch.Bytes.AsSpan());
 
             queue.Enqueue(in batch);
         }
