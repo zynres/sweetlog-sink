@@ -133,8 +133,8 @@ public class DataSenderWorker : BackgroundService
 
     public override void Dispose()
     {
-        receivingBuffer.Dispose();
         batchReSender.Dispose();
+        receiveLoop.Dispose();
 
         long allocated = Interlocked.Read(ref MemoryStats.Allocated);
         long freed = Interlocked.Read(ref MemoryStats.Freed);

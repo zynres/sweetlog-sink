@@ -55,4 +55,9 @@ public sealed class ReceivingLoop
         }
         catch (OperationCanceledException) { }
     }
+
+    public void Dispose()
+    {
+        receivingBuffer.Dispose();
+    }
 }
