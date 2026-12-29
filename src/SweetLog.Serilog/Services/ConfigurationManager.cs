@@ -7,21 +7,23 @@ namespace SweetLog.Serilog.Services;
 public sealed class ConfigurationManager
 {
     public Configuration Data { get; private set; } = new();
-
     public long NextBatchId = 1;
 
     private readonly Lock sync = new();
 
+    private readonly SinkOptions options;
     private readonly string fileName = "sweetlog.json";
     private readonly string filePath;
 
-    public ConfigurationManager(IHostEnvironment environment)
+    public ConfigurationManager(IHostEnvironment environment, SinkOptions options)
     {
         filePath = Path.Combine(environment.ContentRootPath, fileName);
 
         Console.WriteLine("Configuration Path: " + filePath);
 
         Data = GetOrCreateConfiguration();
+
+        this.options = options;
     }
 
     public Configuration GetOrCreateConfiguration()
@@ -31,7 +33,7 @@ public sealed class ConfigurationManager
         if (Data.NextBatchId == 0)
         {
             Data.NextBatchId = 1;
-            NextBatchId = 1;
+            Interlocked.Add(ref NextBatchId, 1);
         }
 
         return Data;
@@ -55,8 +57,6 @@ public sealed class ConfigurationManager
                 WriteIndented = true
             });
 
-            NextBatchId = conf.NextBatchId;
-
             return conf;
         }
     }
@@ -72,19 +72,21 @@ public sealed class ConfigurationManager
     {
         lock (sync)
         {
-            configuration.NextBatchId = NextBatchId;
+            long nextId = Interlocked.Read(in NextBatchId);
+
+            if (nextId != 1)
+                configuration.NextBatchId = nextId;
+
+            if (Data.BatchSize > options.BatchSize)
+                options.BatchSize = Data.BatchSize;
+            else if (options.BatchSize > Data.BatchSize)
+                Data.BatchSize = options.BatchSize;
 
             var json = JsonSerializer.Serialize(configuration, new JsonSerializerOptions
             {
                 PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
                 WriteIndented = true
             });
-
-            Console.WriteLine($"""
-                [Update Configuration]
-                 ClientName: {configuration.ClientName},
-                 NextBatchId: {configuration.NextBatchId}
-                """);
 
             File.WriteAllText(filePath, json);
         }
