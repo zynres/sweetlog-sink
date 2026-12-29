@@ -61,7 +61,11 @@ public sealed unsafe class BufferManager
         // Must to send new configuration with new batch size
         Ram.CurrentBatchBuffer.Dispose();
 
-        Ram.CurrentBatchBuffer = new UnsafeList<byte>((uint)newCapacity + 22);
+        newCapacity += 22;
+
+        Ram.CurrentBatchBuffer = new UnsafeList<byte>((uint)newCapacity);
+
+        configurationManager.SetConfiguration();
 
         Ram.InitializeBatch(Interlocked.Read(in configurationManager.NextBatchId));
     }
@@ -193,7 +197,7 @@ public sealed unsafe class BufferManager
                 // batches were not sent or were not received from server
                 if (offset >= ack.BitmapBitCount)
                 {
-                    // must look to sending time and if > options.AckAwaitingTime
+                    // must look to sending time and if now - batch sended time > options.AckAwaitingTime = resend
                     TimeSpan period = DateTime.UtcNow - saved.Timestamp;
 
                     if (period > options.AckAwaitingTime)
