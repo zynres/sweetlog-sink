@@ -10,7 +10,6 @@ public sealed class RamBuffer
 {
     public UnsafeConcurrentQueue<Batch> PendingBatches;
     public UnsafeList<SavedBatch> SavedBatches;
-    public uint PendingResendCount;
 
     public BatchHeaders CurrentBatchHeaders;
     public UnsafeList<byte> CurrentBatchBuffer;
@@ -39,7 +38,7 @@ public sealed class RamBuffer
 
         int position = 0;
 
-        destination[position] = (byte)MessageType.LogBatch;
+        destination[position] = (byte)MessageType.LogSubmission;
 
         position++;
 
@@ -67,15 +66,6 @@ public sealed class RamBuffer
         CurrentBatchBuffer.CopyTo(ref buffer);
 
         return buffer;
-    }
-
-    public void PrepareBatchForResending(ref SavedBatch saved)
-    {
-        saved.Timestamp = DateTime.UtcNow;
-
-        Span<byte> destination = saved.Batch.Bytes.AsSpan();
-
-        destination[1] = ++saved.ResendingCount;
     }
 
     public int FindBatchIndexById(long lastSequenceId)

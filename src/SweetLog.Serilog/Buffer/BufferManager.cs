@@ -14,20 +14,23 @@ public sealed unsafe class BufferManager
 
     private readonly ConfigurationManager configurationManager;
     private readonly EmptyBatchSender emptySender;
+    private readonly BatchResender batchResender;
     private readonly SinkOptions options;
 
-    public SemaphoreSlim BatchAvailable = new(0, 1);
+    private readonly ClientSignals signals;
 
     private readonly Lock savedLock = new();
     public readonly Lock Sync = new();
 
-    public BufferManager(RamBuffer ram, DiskBuffer disk, ConfigurationManager configurationManager, EmptyBatchSender emptySender, SinkOptions options)
+    public BufferManager(RamBuffer ram, DiskBuffer disk, ClientSignals signals, ConfigurationManager configurationManager, BatchResender batchResender, EmptyBatchSender emptySender, SinkOptions options)
     {
         Disk = disk;
         Ram = ram;
 
         this.configurationManager = configurationManager;
+        this.batchResender = batchResender;
         this.emptySender = emptySender;
+        this.signals = signals;
         this.options = options;
 
         ram.InitializeBatch(Interlocked.Read(in configurationManager.NextBatchId));
@@ -36,13 +39,9 @@ public sealed unsafe class BufferManager
 
     public void FlushBatch()
     {
-        try
-        {
-            EnqueueBatch();
+        EnqueueBatch();
 
-            BatchAvailable.Release();
-        }
-        catch (SemaphoreFullException) { }
+        ClientSignals.SafeRelease(signals.BatchAvailable);
     }
 
     public void FlushBatchForcibly()
@@ -68,6 +67,8 @@ public sealed unsafe class BufferManager
         configurationManager.SetConfiguration();
 
         Ram.InitializeBatch(Interlocked.Read(in configurationManager.NextBatchId));
+
+        ClientSignals.SafeRelease(signals.ConfigurationRequest);
     }
 
     private void EnqueueBatch()
@@ -202,11 +203,9 @@ public sealed unsafe class BufferManager
 
                     if (period > options.AckAwaitingTime)
                     {
-                        Ram.PrepareBatchForResending(ref saved);
+                        batchResender.EnqueueResending(ref saved);
 
                         Console.WriteLine($"batch was sent {period}:time ago. ResendingCount: {saved.ResendingCount}");
-
-                        Ram.PendingResendCount++;
                     }
 
                     saveBuffer.Add(saved);
@@ -217,11 +216,9 @@ public sealed unsafe class BufferManager
                 // were not writed batches in database of server
                 if ((ack.Bitmap & (1UL << (int)offset)) == 0)
                 {
-                    Ram.PrepareBatchForResending(ref saved);
+                    batchResender.EnqueueResending(ref saved);
 
                     saveBuffer.Add(saved);
-
-                    Ram.PendingResendCount++;
                 }
                 else
                 {
@@ -234,7 +231,7 @@ public sealed unsafe class BufferManager
             Ram.SavedBatches = saveBuffer;
 
             Console.WriteLine($"""
-                Pending Resend Count: {Ram.PendingResendCount}
+                Pending Resend Count: {batchResender.PendingResendCount}
                 Deleted Count: {deletedCount}
                 Saved Count: {savedCount}
                 """);
@@ -308,6 +305,7 @@ public sealed unsafe class BufferManager
 
     public void Dispose()
     {
+        batchResender.Dispose();
         emptySender.Dispose();
         Ram.Dispose();
     }
