@@ -1,23 +1,22 @@
 using SweetLog.Serilog.Common.Interfaces;
-using SweetLog.Serilog.Services.Senders;
 using SweetLog.Serilog.Common.Enums;
-using System.Net.WebSockets;
+using SweetLib.Collections.Unsafe;
 
 namespace SweetLog.Serilog.Services.Receivers;
 
 public sealed class ConfigurationSendingReceiver : IReceiver
 {
-    public MessageType Type { get; set; } = MessageType.AskConf;
+    public MessageType Type { get; } = MessageType.ConfigurationRequest;
 
-    private readonly ConfigurationSender sender;
+    private readonly ClientSignals signals;
 
-    public ConfigurationSendingReceiver(ConfigurationSender sender)
+    public ConfigurationSendingReceiver(ClientSignals signals)
     {
-        this.sender = sender;
+        this.signals = signals;
     }
 
-    public Task Receive(ReadOnlySpan<byte> destination, ClientWebSocket client, CancellationToken token)
+    public void Receive(UnsafeArray<byte> bytes)
     {
-        return sender.SendAsync(client, token);
+        ClientSignals.SafeRelease(signals.ConfigurationRequest);
     }
 }

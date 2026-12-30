@@ -1,31 +1,31 @@
-using SweetLog.Serilog.Services.Decoders;
 using SweetLog.Serilog.Common.Interfaces;
 using SweetLog.Serilog.Common.Enums;
-using System.Net.WebSockets;
+using SweetLib.Collections.Unsafe;
 
 namespace SweetLog.Serilog.Services.Receivers;
 
 public sealed class ConfigurationUpdatingReceiver : IReceiver
 {
-    public MessageType Type { get; set; } = MessageType.UpdateConf;
+    public MessageType Type { get; } = MessageType.ConfigurationUpdate;
 
-    private readonly UpdatedConfigurationDecoder decoder;
-    private readonly ConfigurationManager manager;
+    private readonly ClientSignals signals;
+    private readonly MessageQueues queues;
 
-    public ConfigurationUpdatingReceiver(ConfigurationManager manager, UpdatedConfigurationDecoder decoder)
+    public ConfigurationUpdatingReceiver(ClientSignals signals, MessageQueues queues)
     {
-        this.manager = manager;
-        this.decoder = decoder;
+        this.signals = signals;
+        this.queues = queues;
     }
 
-    public Task Receive(ReadOnlySpan<byte> destination, ClientWebSocket client, CancellationToken token)
+    public void Receive(UnsafeArray<byte> buffer)
     {
-        decoder.Decode(destination, manager.Data);
-
-        manager.SetConfiguration();
-
-        Console.WriteLine("Received Updated Configuration");
-
-        return Task.CompletedTask;
+        try
+        {
+            queues.ConfigurationUpdates.Enqueue(buffer);
+        }
+        finally
+        {
+            ClientSignals.SafeRelease(signals.ConfigurationUpdate);
+        }
     }
 }
