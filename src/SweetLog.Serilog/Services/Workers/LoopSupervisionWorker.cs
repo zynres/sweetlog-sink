@@ -9,7 +9,7 @@ namespace SweetLog.Serilog.Services.Workers;
 
 public class LoopSupervisionWorker : BackgroundService
 {
-    private readonly ConfigurationManager configuration;
+    private readonly ConfigurationManager configurationManager;
     private readonly MessageQueues queues;
     private readonly BufferManager buffer;
     private readonly SinkOptions options;
@@ -21,10 +21,10 @@ public class LoopSupervisionWorker : BackgroundService
     private readonly ReceivingLoop receivingLoop;
 
     public LoopSupervisionWorker(
-        ConfigurationManager configuration, MessageQueues queues, SinkOptions options, BufferManager buffer, ReceivingLoop receivingLoop, BatchSendingLoop batchSendingLoop,
+        ConfigurationManager configurationManager, MessageQueues queues, SinkOptions options, BufferManager buffer, ReceivingLoop receivingLoop, BatchSendingLoop batchSendingLoop,
         ConfigurationUpdatingLoop configurationUpdatingLoop, ConfigurationSendingLoop configurationSendingLoop, AcknowledgementLoop acknowledgementLoop)
     {
-        this.configuration = configuration;
+        this.configurationManager = configurationManager;
         this.options = options;
         this.queues = queues;
         this.buffer = buffer;
@@ -34,6 +34,13 @@ public class LoopSupervisionWorker : BackgroundService
         this.acknowledgementLoop = acknowledgementLoop;
         this.batchSendingLoop = batchSendingLoop;
         this.receivingLoop = receivingLoop;
+    }
+
+    public override async Task StartAsync(CancellationToken cancellationToken)
+    {
+        await base.StartAsync(cancellationToken);
+
+        configurationManager.Initialization();
     }
 
     protected override async Task ExecuteAsync(CancellationToken token)
@@ -123,7 +130,7 @@ public class LoopSupervisionWorker : BackgroundService
         }
     }
 
-    public async override Task StopAsync(CancellationToken token)
+    public override async Task StopAsync(CancellationToken token)
     {
         await base.StopAsync(token);
 
@@ -131,7 +138,7 @@ public class LoopSupervisionWorker : BackgroundService
 
         try
         {
-            configuration.SetConfiguration();
+            configurationManager.SetConfiguration();
             buffer.SaveRemainedBatches();
         }
         finally

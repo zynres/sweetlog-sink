@@ -6,12 +6,11 @@ namespace SweetLog.Serilog.Services;
 
 public sealed class ConfigurationManager
 {
-    public Configuration Data { get; private set; } = new();
+    public Configuration Data { get; private set; }
     public long NextBatchId = 1;
 
-    private readonly Lock sync = new();
-
     private readonly SinkOptions options;
+    private readonly Lock sync = new();
     private readonly string fileName = "sweetlog.json";
     private readonly string filePath;
 
@@ -21,9 +20,12 @@ public sealed class ConfigurationManager
 
         Console.WriteLine("Configuration Path: " + filePath);
 
-        Data = GetOrCreateConfiguration();
-
         this.options = options;
+    }
+
+    public void Initialization()
+    {
+        Data = GetOrCreateConfiguration();
     }
 
     public Configuration GetOrCreateConfiguration()
