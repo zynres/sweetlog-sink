@@ -5,6 +5,7 @@ using SweetLog.Serilog.Services.Encoders;
 using SweetLog.Serilog.Common.Interfaces;
 using SweetLog.Serilog.Services.Workers;
 using SweetLog.Serilog.Services.Senders;
+using SweetLog.Serilog.Services.Loops;
 using SweetLog.Serilog.Services;
 using SweetLog.Serilog.Buffer;
 using Serilog.Configuration;
@@ -31,8 +32,11 @@ public static class SinkExtension
 
         services.AddSingleton<ConfigurationSender>();
         services.AddSingleton<EmptyBatchSender>();
-        services.AddSingleton<BatchReSender>();
+        services.AddSingleton<BatchResender>();
 
+        services.AddSingleton<ConfigurationUpdatingLoop>();
+        services.AddSingleton<ConfigurationSendingLoop>();
+        services.AddSingleton<AcknowledgementLoop>();
         services.AddSingleton<BatchSendingLoop>();
         services.AddSingleton<ReceivingLoop>();
 
@@ -41,13 +45,15 @@ public static class SinkExtension
         services.AddSingleton<IReceiver, AcknowledgementReceiver>();
 
         services.AddSingleton<ConfigurationManager>();
+        services.AddSingleton<ClientSignals>();
+        services.AddSingleton<MessageQueues>();
         services.AddSingleton<BufferManager>();
         services.AddSingleton<DiskBuffer>();
         services.AddSingleton<RamBuffer>();
 
         services.AddSingleton<Sink>();
 
-        services.AddHostedService<DataSenderWorker>();
+        services.AddHostedService<LoopSupervisionWorker>();
     }
 
     public static LoggerConfiguration SweetLog(this LoggerSinkConfiguration sinkConfiguration, IServiceProvider services)
