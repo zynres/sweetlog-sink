@@ -1,5 +1,5 @@
-using SweetLib.Collections.Unsafe;
 using SweetLib.Collections.Unsafe.Concurrent;
+using SweetLib.Collections.Unsafe;
 
 namespace SweetLog.Serilog.Services;
 

@@ -3,14 +3,14 @@ using System.Net.WebSockets;
 
 namespace SweetLog.Serilog.Services.Loops;
 
-public sealed class ConfigurationUpdatingLoop
+public sealed class ConfigurationUpdateLoop
 {
     private readonly UpdatedConfigurationDecoder decoder;
     private readonly ConfigurationManager manager;
     private readonly ClientSignals signals;
     private readonly MessageQueues queues;
 
-    public ConfigurationUpdatingLoop(ClientSignals signals, MessageQueues queues, ConfigurationManager manager, UpdatedConfigurationDecoder decoder)
+    public ConfigurationUpdateLoop(ClientSignals signals, MessageQueues queues, ConfigurationManager manager, UpdatedConfigurationDecoder decoder)
     {
         this.signals = signals;
         this.manager = manager;

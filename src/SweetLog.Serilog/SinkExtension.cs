@@ -34,11 +34,11 @@ public static class SinkExtension
         services.AddSingleton<EmptyBatchSender>();
         services.AddSingleton<BatchResender>();
 
-        services.AddSingleton<ConfigurationUpdatingLoop>();
-        services.AddSingleton<ConfigurationSendingLoop>();
-        services.AddSingleton<AcknowledgementLoop>();
+        services.AddSingleton<AcknowledgeProcessingLoop>();
+        services.AddSingleton<ConfigurationResponseLoop>();
+        services.AddSingleton<ConfigurationUpdateLoop>();
+        services.AddSingleton<MessageReceivingLoop>();
         services.AddSingleton<BatchSendingLoop>();
-        services.AddSingleton<ReceivingLoop>();
 
         services.AddSingleton<IReceiver, ConfigurationUpdatingReceiver>();
         services.AddSingleton<IReceiver, ConfigurationSendingReceiver>();

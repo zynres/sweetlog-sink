@@ -6,7 +6,7 @@ using System.Net.WebSockets;
 
 namespace SweetLog.Serilog.Services.Loops;
 
-public sealed class AcknowledgementLoop
+public sealed class AcknowledgeProcessingLoop
 {
     private readonly ConfigurationManager configurationManager;
     private readonly ReceivedAckDecoder ackDecoder;
@@ -15,7 +15,7 @@ public sealed class AcknowledgementLoop
     private readonly MessageQueues queues;
     private readonly BufferManager buffer;
 
-    public AcknowledgementLoop(ConfigurationManager configurationManager, ReceivedAckDecoder ackDecoder, ClientSignals signals, BufferManager buffer, BatchResender batchResender, MessageQueues queues)
+    public AcknowledgeProcessingLoop(ConfigurationManager configurationManager, ReceivedAckDecoder ackDecoder, ClientSignals signals, BufferManager buffer, BatchResender batchResender, MessageQueues queues)
     {
         this.configurationManager = configurationManager;
         this.batchResender = batchResender;

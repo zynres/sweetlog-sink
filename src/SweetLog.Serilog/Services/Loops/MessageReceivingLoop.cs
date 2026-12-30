@@ -6,14 +6,14 @@ using System.Net.WebSockets;
 
 namespace SweetLog.Serilog.Services.Loops;
 
-public sealed class ReceivingLoop
+public sealed class MessageReceivingLoop
 {
-    private UnsafeList<byte> receivingBuffer;
     private readonly Memory<byte> receivingMemory;
+    private UnsafeList<byte> receivingBuffer;
 
     private readonly Dictionary<MessageType, IReceiver> receivers;
 
-    public ReceivingLoop(IEnumerable<IReceiver> receivers)
+    public MessageReceivingLoop(IEnumerable<IReceiver> receivers)
     {
         this.receivers = receivers.ToDictionary(selector => selector.Type);
 

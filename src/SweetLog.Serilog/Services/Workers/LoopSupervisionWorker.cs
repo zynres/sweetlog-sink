@@ -14,26 +14,26 @@ public class LoopSupervisionWorker : BackgroundService
     private readonly BufferManager buffer;
     private readonly SinkOptions options;
 
-    private readonly ConfigurationUpdatingLoop configurationUpdatingLoop;
-    private readonly ConfigurationSendingLoop configurationSendingLoop;
-    private readonly AcknowledgementLoop acknowledgementLoop;
+    private readonly AcknowledgeProcessingLoop acknowledgeProcessingLoop;
+    private readonly ConfigurationResponseLoop configurationResponseLoop;
+    private readonly ConfigurationUpdateLoop configurationUpdateLoop;
+    private readonly MessageReceivingLoop messageReceivingLoop;
     private readonly BatchSendingLoop batchSendingLoop;
-    private readonly ReceivingLoop receivingLoop;
 
     public LoopSupervisionWorker(
-        ConfigurationManager configurationManager, MessageQueues queues, SinkOptions options, BufferManager buffer, ReceivingLoop receivingLoop, BatchSendingLoop batchSendingLoop,
-        ConfigurationUpdatingLoop configurationUpdatingLoop, ConfigurationSendingLoop configurationSendingLoop, AcknowledgementLoop acknowledgementLoop)
+        ConfigurationManager configurationManager, MessageQueues queues, SinkOptions options, BufferManager buffer, MessageReceivingLoop messafeReceivingLoop, BatchSendingLoop batchSendingLoop,
+        ConfigurationUpdateLoop configurationUpdateLoop, ConfigurationResponseLoop configurationResponseLoop, AcknowledgeProcessingLoop acknowledgeProcessingLoop)
     {
         this.configurationManager = configurationManager;
         this.options = options;
         this.queues = queues;
         this.buffer = buffer;
 
-        this.configurationUpdatingLoop = configurationUpdatingLoop;
-        this.configurationSendingLoop = configurationSendingLoop;
-        this.acknowledgementLoop = acknowledgementLoop;
+        this.acknowledgeProcessingLoop = acknowledgeProcessingLoop;
+        this.configurationResponseLoop = configurationResponseLoop;
+        this.configurationUpdateLoop = configurationUpdateLoop;
+        this.messageReceivingLoop = messafeReceivingLoop;
         this.batchSendingLoop = batchSendingLoop;
-        this.receivingLoop = receivingLoop;
     }
 
     public override async Task StartAsync(CancellationToken cancellationToken)
@@ -59,17 +59,17 @@ public class LoopSupervisionWorker : BackgroundService
 
                 Console.WriteLine("Client connected");
 
-                var configurationUpdatingTask = configurationUpdatingLoop.LoopAsync(client, connectionCts.Token);
-                var configurationSendingTask = configurationSendingLoop.LoopAsync(client, connectionCts.Token);
-                var acknowledgementTask = acknowledgementLoop.LoopAsync(client, connectionCts.Token);
+                var acknowledgeProcessingTask = acknowledgeProcessingLoop.LoopAsync(client, connectionCts.Token);
+                var configurationResponseTask = configurationResponseLoop.LoopAsync(client, connectionCts.Token);
+                var configurationUpdateTask = configurationUpdateLoop.LoopAsync(client, connectionCts.Token);
+                var messageReceivingTask = messageReceivingLoop.LoopAsync(client, connectionCts.Token);
                 var batchSendingTask = batchSendingLoop.LoopAsync(client, connectionCts.Token);
-                var receivingTask = receivingLoop.LoopAsync(client, connectionCts.Token);
 
-                await Task.WhenAny(batchSendingTask, receivingTask, configurationUpdatingTask, configurationSendingTask, acknowledgementTask);
+                await Task.WhenAny(batchSendingTask, messageReceivingTask, configurationUpdateTask, configurationResponseTask, acknowledgeProcessingTask);
 
                 connectionCts.Cancel();
 
-                await Task.WhenAll(batchSendingTask, receivingTask, configurationUpdatingTask, configurationSendingTask, acknowledgementTask);
+                await Task.WhenAll(batchSendingTask, messageReceivingTask, configurationUpdateTask, configurationResponseTask, acknowledgeProcessingTask);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
@@ -144,20 +144,17 @@ public class LoopSupervisionWorker : BackgroundService
         finally
         {
             buffer.Dispose();
+
+            messageReceivingLoop.Dispose();
+            queues.Dispose();
+
+            long allocated = Interlocked.Read(ref MemoryStats.Allocated);
+            long freed = Interlocked.Read(ref MemoryStats.Freed);
+
+            Console.WriteLine($""" 
+                [MemoryStats]
+                  allocated: {allocated} | freed: {freed} | currently allocated: {allocated - freed}
+                """);
         }
-    }
-
-    public override void Dispose()
-    {
-        receivingLoop.Dispose();
-        queues.Dispose();
-
-        long allocated = Interlocked.Read(ref MemoryStats.Allocated);
-        long freed = Interlocked.Read(ref MemoryStats.Freed);
-
-        Console.WriteLine($""" 
-            [MemoryStats]
-             allocated: {allocated} | freed: {freed} | currently allocated: {allocated - freed}
-            """);
     }
 }
