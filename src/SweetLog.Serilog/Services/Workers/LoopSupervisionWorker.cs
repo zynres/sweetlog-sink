@@ -1,5 +1,4 @@
-using SweetLog.Serilog.Services.Receivers;
-using SweetLog.Serilog.Services.Senders;
+using SweetLog.Serilog.Services.Loops;
 using Microsoft.Extensions.Hosting;
 using SweetLog.Serilog.Buffer;
 using SweetLib.Memory.Unsafe;
@@ -8,25 +7,33 @@ using Serilog;
 
 namespace SweetLog.Serilog.Services.Workers;
 
-public class DataSenderWorker : BackgroundService
+public class LoopSupervisionWorker : BackgroundService
 {
     private readonly ConfigurationManager configuration;
+    private readonly MessageQueues queues;
     private readonly BufferManager buffer;
     private readonly SinkOptions options;
 
-    private readonly BatchReSender batchReSender;
-    private readonly BatchSendingLoop batchLoop;
-    private readonly ReceivingLoop receiveLoop;
+    private readonly ConfigurationUpdatingLoop configurationUpdatingLoop;
+    private readonly ConfigurationSendingLoop configurationSendingLoop;
+    private readonly AcknowledgementLoop acknowledgementLoop;
+    private readonly BatchSendingLoop batchSendingLoop;
+    private readonly ReceivingLoop receivingLoop;
 
-    public DataSenderWorker(ConfigurationManager configuration, SinkOptions options, BufferManager buffer, ReceivingLoop receiveLoop, BatchSendingLoop batchLoop, BatchReSender batchReSender)
+    public LoopSupervisionWorker(
+        ConfigurationManager configuration, MessageQueues queues, SinkOptions options, BufferManager buffer, ReceivingLoop receivingLoop, BatchSendingLoop batchSendingLoop,
+        ConfigurationUpdatingLoop configurationUpdatingLoop, ConfigurationSendingLoop configurationSendingLoop, AcknowledgementLoop acknowledgementLoop)
     {
         this.configuration = configuration;
         this.options = options;
+        this.queues = queues;
         this.buffer = buffer;
 
-        this.batchReSender = batchReSender;
-        this.receiveLoop = receiveLoop;
-        this.batchLoop = batchLoop;
+        this.configurationUpdatingLoop = configurationUpdatingLoop;
+        this.configurationSendingLoop = configurationSendingLoop;
+        this.acknowledgementLoop = acknowledgementLoop;
+        this.batchSendingLoop = batchSendingLoop;
+        this.receivingLoop = receivingLoop;
     }
 
     protected override async Task ExecuteAsync(CancellationToken token)
@@ -41,19 +48,21 @@ public class DataSenderWorker : BackgroundService
             try
             {
                 await client.ConnectAsync(
-                    new Uri(options.Uri.AbsoluteUri + "ws"),
-                    token);
+                    new Uri(options.Uri.AbsoluteUri + "ws"), token);
 
                 Console.WriteLine("Client connected");
 
-                var sendingTask = SendingLoop(client, connectionCts.Token);
-                var receivingTask = ReceiveLoop(client, connectionCts.Token);
+                var configurationUpdatingTask = configurationUpdatingLoop.LoopAsync(client, connectionCts.Token);
+                var configurationSendingTask = configurationSendingLoop.LoopAsync(client, connectionCts.Token);
+                var acknowledgementTask = acknowledgementLoop.LoopAsync(client, connectionCts.Token);
+                var batchSendingTask = batchSendingLoop.LoopAsync(client, connectionCts.Token);
+                var receivingTask = receivingLoop.LoopAsync(client, connectionCts.Token);
 
-                await Task.WhenAny(sendingTask, receivingTask);
+                await Task.WhenAny(batchSendingTask, receivingTask, configurationUpdatingTask, configurationSendingTask, acknowledgementTask);
 
                 connectionCts.Cancel();
 
-                await Task.WhenAll(sendingTask, receivingTask);
+                await Task.WhenAll(batchSendingTask, receivingTask, configurationUpdatingTask, configurationSendingTask, acknowledgementTask);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
@@ -133,8 +142,8 @@ public class DataSenderWorker : BackgroundService
 
     public override void Dispose()
     {
-        batchReSender.Dispose();
-        receiveLoop.Dispose();
+        receivingLoop.Dispose();
+        queues.Dispose();
 
         long allocated = Interlocked.Read(ref MemoryStats.Allocated);
         long freed = Interlocked.Read(ref MemoryStats.Freed);
@@ -144,10 +153,4 @@ public class DataSenderWorker : BackgroundService
              allocated: {allocated} | freed: {freed} | currently allocated: {allocated - freed}
             """);
     }
-
-    private Task SendingLoop(ClientWebSocket client, CancellationToken token) =>
-        batchLoop.SendingLoopAsync(client, options.FlushInterval, token);
-
-    private Task ReceiveLoop(ClientWebSocket client, CancellationToken token) =>
-        receiveLoop.ReceivingLoopAsync(client, token);
 }
