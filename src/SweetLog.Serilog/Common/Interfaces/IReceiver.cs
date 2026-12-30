@@ -1,11 +1,11 @@
 using SweetLog.Serilog.Common.Enums;
-using System.Net.WebSockets;
+using SweetLib.Collections.Unsafe;
 
 namespace SweetLog.Serilog.Common.Interfaces;
 
 public interface IReceiver
 {
-    public MessageType Type { get; set; }
+    public MessageType Type { get; }
 
-    public Task Receive(ReadOnlySpan<byte> destination, ClientWebSocket client, CancellationToken token);
+    public void Receive(UnsafeArray<byte> bytes);
 }
