@@ -35,7 +35,7 @@ public sealed class SendeableConfigurationEncoder
     {
         int position = 0;
 
-        destination[position] = (byte)MessageType.AskConf;
+        destination[position] = (byte)MessageType.ConfigurationResponse;
 
         position++;
 
