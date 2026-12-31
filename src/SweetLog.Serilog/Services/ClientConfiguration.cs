@@ -6,45 +6,82 @@ namespace SweetLog.Serilog.Services;
 
 public sealed class ClientConfiguration
 {
-    public Configuration Data { get; private set; }
-    public long NextBatchId = 1;
+    private Configuration data { get; set; }
+    private long nextBatchId;
 
-    private readonly SinkOptions options;
-    private readonly Lock sync = new();
+    private readonly JsonSerializerOptions jsonOptions;
     private readonly string fileName = "sweetlog.json";
     private readonly string filePath;
 
-    public ClientConfiguration(IHostEnvironment environment, SinkOptions options)
+    private readonly SinkOptions options;
+    private readonly ClientLocks locks;
+
+    public ClientConfiguration(IHostEnvironment environment, SinkOptions options, ClientLocks locks)
     {
+        jsonOptions = new()
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            WriteIndented = true
+        };
+
         filePath = Path.Combine(environment.ContentRootPath, fileName);
 
-        Console.WriteLine("Configuration Path: " + filePath);
-
         this.options = options;
+        this.locks = locks;
+
+        Initialize();
     }
 
-    public void Initialization()
+    private void Initialize()
     {
-        Data = GetOrCreateConfiguration();
-    }
+        data = Load() ?? CreateDefault();
 
-    public Configuration GetOrCreateConfiguration()
-    {
-        Data = GetConfiguration() ?? SetConfiguration();
-
-        if (Data.NextBatchId == 0)
+        lock (locks.Configuration)
         {
-            Data.NextBatchId = 1;
-            Interlocked.Add(ref NextBatchId, 1);
+            Interlocked.Exchange(ref nextBatchId, data.NextBatchId);
+
+            data.BatchSize = Math.Max(data.BatchSize, options.BatchSize);
+
+            options.BatchSize = data.BatchSize;
+
+            data.ReadQuantum = Math.Max(0, data.ReadQuantum);
+
+            SaveCore();
         }
-
-        return Data;
     }
 
-    public Configuration? GetConfiguration()
+    public long IncrementId() => Interlocked.Increment(ref nextBatchId);
+
+    public void Update(Action<Configuration> update)
     {
-        lock (sync)
+        lock (locks.Configuration)
         {
+            update(data);
+
+            ValidateProperties();
+
+            SaveCore();
+        }
+    }
+
+    public T Read<T>(Func<Configuration, T> reader)
+    {
+        lock (locks.Configuration)
+        {
+            return reader(data);
+        }
+    }
+
+    public Configuration? Load()
+    {
+        lock (locks.Configuration)
+        {
+            if (data != null)
+            {
+                ValidateProperties();
+                SaveCore();
+            }
+
             if (!File.Exists(filePath))
                 return null;
 
@@ -53,44 +90,47 @@ public sealed class ClientConfiguration
             if (string.IsNullOrWhiteSpace(json))
                 return null;
 
-            var conf = JsonSerializer.Deserialize<Configuration>(json, new JsonSerializerOptions
-            {
-                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-                WriteIndented = true
-            });
+            var conf = JsonSerializer.Deserialize<Configuration>(json, jsonOptions);
 
             return conf;
         }
     }
 
-    public Configuration SetConfiguration()
+    public void Save()
     {
-        WriteTextToFile(Data);
-
-        return Data;
-    }
-
-    private void WriteTextToFile(Configuration configuration)
-    {
-        lock (sync)
+        lock (locks.Configuration)
         {
-            long nextId = Interlocked.Read(in NextBatchId);
-
-            if (nextId != 1)
-                configuration.NextBatchId = nextId;
-
-            if (Data.BatchSize > options.BatchSize)
-                options.BatchSize = Data.BatchSize;
-            else if (options.BatchSize > Data.BatchSize)
-                Data.BatchSize = options.BatchSize;
-
-            var json = JsonSerializer.Serialize(configuration, new JsonSerializerOptions
-            {
-                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-                WriteIndented = true
-            });
-
-            File.WriteAllText(filePath, json);
+            ValidateProperties();
+            SaveCore();
         }
     }
+
+    private void ValidateProperties()
+    {
+        long nextId = Interlocked.Read(in nextBatchId);
+
+        if (nextId > data.NextBatchId)
+            data.NextBatchId = nextId;
+        else
+            Interlocked.Exchange(ref nextBatchId, data.NextBatchId);
+
+        data.BatchSize = Math.Max(data.BatchSize, options.BatchSize);
+
+        options.BatchSize = data.BatchSize;
+
+        data.ReadQuantum = Math.Max(0, data.ReadQuantum);
+    }
+
+    private void SaveCore()
+    {
+        var json = JsonSerializer.Serialize(data, jsonOptions);
+
+        File.WriteAllText(filePath, json);
+    }
+
+    private Configuration CreateDefault() =>
+        new()
+        {
+            BatchSize = options.BatchSize
+        };
 }

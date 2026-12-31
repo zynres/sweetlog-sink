@@ -41,7 +41,7 @@ public class LoopSupervisor : BackgroundService
     {
         await base.StartAsync(cancellationToken);
 
-        clientConfig.Initialization();
+        // clientConfig.Initialize();
     }
 
     protected override async Task ExecuteAsync(CancellationToken token)
@@ -139,7 +139,7 @@ public class LoopSupervisor : BackgroundService
 
         try
         {
-            clientConfig.SetConfiguration();
+            clientConfig.Save();
             buffer.SaveRemainedBatches();
         }
         finally
