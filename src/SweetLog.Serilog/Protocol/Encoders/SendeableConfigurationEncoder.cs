@@ -3,7 +3,7 @@ using SweetLog.Serilog.Common.Data;
 using System.Buffers.Binary;
 using System.Text;
 
-namespace SweetLog.Serilog.Services.Encoders;
+namespace SweetLog.Serilog.Protocol.Encoders;
 
 public sealed class SendeableConfigurationEncoder
 {

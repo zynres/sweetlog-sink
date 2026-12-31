@@ -1,7 +1,7 @@
 using SweetLog.Serilog.Common.Data;
 using System.Buffers.Binary;
 
-namespace SweetLog.Serilog.Services.Decoders;
+namespace SweetLog.Serilog.Protocol.Decoders;
 
 public sealed class ReceivedAckDecoder
 {

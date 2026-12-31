@@ -4,7 +4,7 @@ using System.Buffers.Binary;
 using Serilog.Events;
 using System.Text;
 
-namespace SweetLog.Serilog.Services.Encoders;
+namespace SweetLog.Serilog.Protocol.Encoders;
 
 public sealed class LogEncoder
 {
