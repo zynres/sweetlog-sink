@@ -3,7 +3,7 @@ using SweetLog.Serilog.Common.Data;
 using SweetLib.Memory.Unsafe;
 using System.Net.WebSockets;
 
-namespace SweetLog.Serilog.Services.Senders;
+namespace SweetLog.Serilog.Messaging.Senders;
 
 public sealed class BatchResender
 {

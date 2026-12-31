@@ -2,11 +2,11 @@ using SweetLib.Collections.Unsafe;
 using SweetLib.Memory.Unsafe;
 using System.Net.WebSockets;
 
-namespace SweetLog.Serilog.Services.Senders;
+namespace SweetLog.Serilog.Messaging.Senders;
 
 public sealed class EmptyBatchSender
 {
-    public UnsafeList<byte> SheduledBatches;
+    private UnsafeList<byte> SheduledBatches;
 
     public EmptyBatchSender()
     {

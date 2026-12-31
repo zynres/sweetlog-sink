@@ -1,9 +1,10 @@
-using SweetLog.Serilog.Services.Encoders;
+using SweetLog.Serilog.Protocol.Encoders;
 using SweetLib.Collections.Unsafe;
+using SweetLog.Serilog.Services;
 using SweetLib.Memory.Unsafe;
 using System.Net.WebSockets;
 
-namespace SweetLog.Serilog.Services.Senders;
+namespace SweetLog.Serilog.Messaging.Senders;
 
 public sealed class ConfigurationSender
 {
