@@ -6,7 +6,7 @@ namespace SweetLog.Serilog.Services;
 
 public sealed class ClientConfiguration
 {
-    private Configuration data { get; set; }
+    private Configuration data { get; set; } = null!;
     private long nextBatchId;
 
     private readonly JsonSerializerOptions jsonOptions;
@@ -18,13 +18,13 @@ public sealed class ClientConfiguration
 
     public ClientConfiguration(IHostEnvironment environment, SinkOptions options, ClientLocks locks)
     {
+        filePath = Path.Combine(environment.ContentRootPath, fileName);
+
         jsonOptions = new()
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             WriteIndented = true
         };
-
-        filePath = Path.Combine(environment.ContentRootPath, fileName);
 
         this.options = options;
         this.locks = locks;
@@ -131,6 +131,7 @@ public sealed class ClientConfiguration
     private Configuration CreateDefault() =>
         new()
         {
+            NextBatchId = 0,
             BatchSize = options.BatchSize
         };
 }

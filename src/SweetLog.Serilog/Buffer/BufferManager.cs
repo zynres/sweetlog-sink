@@ -32,7 +32,7 @@ public sealed unsafe class BufferManager
         this.options = options;
         this.locks = locks;
 
-        ram.InitializeBatch(Interlocked.Read(in clientConfig.NextBatchId));
+        ram.InitializeBatch(clientConfig.IncrementId());
         disk.Read("remained_batches.bin", ref ram.PendingBatches);
     }
 
@@ -60,20 +60,24 @@ public sealed unsafe class BufferManager
         }
     }
 
-    public void ResizeBuffer(int newCapacity)
+    public void ResizeBuffer(uint newCapacity)
     {
-        // Must to send new configuration with new batch size
-        Ram.CurrentBatchBuffer.Dispose();
+        try
+        {
+            newCapacity += 22;
 
-        newCapacity += 22;
+            Ram.CurrentBatchBuffer.Dispose();
 
-        Ram.CurrentBatchBuffer = new UnsafeList<byte>((uint)newCapacity);
+            Ram.CurrentBatchBuffer = new UnsafeList<byte>(newCapacity);
 
-        clientConfig.SetConfiguration();
+            Ram.InitializeBatch(clientConfig.IncrementId());
 
-        Ram.InitializeBatch(Interlocked.Read(in clientConfig.NextBatchId));
-
-        ClientSignals.SafeRelease(signals.ConfigurationRequest);
+            clientConfig.Update(data => data.BatchSize = newCapacity);
+        }
+        finally
+        {
+            ClientSignals.SafeRelease(signals.ConfigurationRequest);
+        }
     }
 
     private void EnqueueBatch()
@@ -85,11 +89,9 @@ public sealed unsafe class BufferManager
             Bytes = Ram.SerializeBatch()
         };
 
-        Interlocked.Increment(ref clientConfig.NextBatchId);
-
         Ram.PendingBatches.Enqueue(batch);
 
-        Ram.InitializeBatch(Interlocked.Read(in clientConfig.NextBatchId));
+        Ram.InitializeBatch(clientConfig.IncrementId());
     }
 
     public ReadOnlyMemory<byte> DequeueBatch()
