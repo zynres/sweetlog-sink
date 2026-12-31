@@ -1,7 +1,8 @@
-using SweetLog.Serilog.Services.Decoders;
+using SweetLog.Serilog.Protocol.Decoders;
+using SweetLog.Serilog.Services;
 using System.Net.WebSockets;
 
-namespace SweetLog.Serilog.Services.Loops;
+namespace SweetLog.Serilog.Messaging.Loops;
 
 public sealed class ConfigurationUpdateLoop
 {

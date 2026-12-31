@@ -1,7 +1,8 @@
-using SweetLog.Serilog.Services.Senders;
+using SweetLog.Serilog.Messaging.Senders;
+using SweetLog.Serilog.Services;
 using System.Net.WebSockets;
 
-namespace SweetLog.Serilog.Services.Loops;
+namespace SweetLog.Serilog.Messaging.Loops;
 
 public sealed class ConfigurationResponseLoop
 {

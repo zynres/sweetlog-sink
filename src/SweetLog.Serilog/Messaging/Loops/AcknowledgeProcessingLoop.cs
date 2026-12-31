@@ -1,10 +1,11 @@
-using SweetLog.Serilog.Services.Decoders;
-using SweetLog.Serilog.Services.Senders;
+using SweetLog.Serilog.Protocol.Decoders;
+using SweetLog.Serilog.Messaging.Senders;
+using SweetLog.Serilog.Services;
 using SweetLog.Serilog.Buffer;
 using SweetLib.Memory.Unsafe;
 using System.Net.WebSockets;
 
-namespace SweetLog.Serilog.Services.Loops;
+namespace SweetLog.Serilog.Messaging.Loops;
 
 public sealed class AcknowledgeProcessingLoop
 {
