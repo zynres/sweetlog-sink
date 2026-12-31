@@ -1,8 +1,9 @@
 using SweetLog.Serilog.Common.Interfaces;
 using SweetLog.Serilog.Common.Enums;
 using SweetLib.Collections.Unsafe;
+using SweetLog.Serilog.Services;
 
-namespace SweetLog.Serilog.Services.Dispatchers;
+namespace SweetLog.Serilog.Messaging.Dispatchers;
 
 public sealed class ConfigurationRequestDispatcher : IMessageDispatcher
 {
