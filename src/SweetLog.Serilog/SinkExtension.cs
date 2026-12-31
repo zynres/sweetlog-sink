@@ -19,41 +19,49 @@ public static class SinkExtension
     {
         var options = new SinkOptions();
 
-        configure?.Invoke(options);
+        try
+        {
+            configure?.Invoke(options);
+        }
+        finally
+        {
+            services.AddSingleton(options);
 
-        services.AddSingleton(options);
+            services.AddHostedService<LoopSupervisor>();
 
-        services.AddSingleton<SendeableConfigurationEncoder>();
-        services.AddSingleton<LogEncoder>();
+            services.AddSingleton<SendeableConfigurationEncoder>();
+            services.AddSingleton<LogEncoder>();
 
-        services.AddSingleton<UpdatedConfigurationDecoder>();
-        services.AddSingleton<ReceivedAckDecoder>();
-        services.AddSingleton<BatchesDecoder>();
+            services.AddSingleton<UpdatedConfigurationDecoder>();
+            services.AddSingleton<ReceivedAckDecoder>();
+            services.AddSingleton<BatchesDecoder>();
 
-        services.AddSingleton<ConfigurationSender>();
-        services.AddSingleton<EmptyBatchSender>();
-        services.AddSingleton<BatchResender>();
+            services.AddSingleton<AcknowledgeProcessingLoop>();
+            services.AddSingleton<ConfigurationResponseLoop>();
+            services.AddSingleton<ConfigurationUpdateLoop>();
+            services.AddSingleton<MessageReceivingLoop>();
+            services.AddSingleton<BatchSendingLoop>();
 
-        services.AddSingleton<AcknowledgeProcessingLoop>();
-        services.AddSingleton<ConfigurationResponseLoop>();
-        services.AddSingleton<ConfigurationUpdateLoop>();
-        services.AddSingleton<MessageReceivingLoop>();
-        services.AddSingleton<BatchSendingLoop>();
+            services.AddSingleton<IMessageDispatcher, ConfigurationRequestDispatcher>();
+            services.AddSingleton<IMessageDispatcher, ConfigurationUpdateDispatcher>();
+            services.AddSingleton<IMessageDispatcher, AcknowledgementDispatcher>();
 
-        services.AddSingleton<IMessageDispatcher, ConfigurationRequestDispatcher>();
-        services.AddSingleton<IMessageDispatcher, ConfigurationUpdateDispatcher>();
-        services.AddSingleton<IMessageDispatcher, AcknowledgementDispatcher>();
+            services.AddSingleton<ConfigurationSender>();
+            services.AddSingleton<EmptyBatchSender>();
+            services.AddSingleton<BatchResender>();
 
-        services.AddSingleton<ClientConfiguration>();
-        services.AddSingleton<ClientSignals>();
-        services.AddSingleton<MessageQueues>();
-        services.AddSingleton<BufferManager>();
-        services.AddSingleton<DiskBuffer>();
-        services.AddSingleton<RamBuffer>();
+            services.AddSingleton<MessageQueues>();
 
-        services.AddSingleton<Sink>();
+            services.AddSingleton<ClientConfiguration>();
+            services.AddSingleton<ClientSignals>();
+            services.AddSingleton<ClientLocks>();
 
-        services.AddHostedService<LoopSupervisor>();
+            services.AddSingleton<BufferManager>();
+            services.AddSingleton<DiskBuffer>();
+            services.AddSingleton<RamBuffer>();
+
+            services.AddSingleton<Sink>();
+        }
     }
 
     public static LoggerConfiguration SweetLog(this LoggerSinkConfiguration sinkConfiguration, IServiceProvider services)
