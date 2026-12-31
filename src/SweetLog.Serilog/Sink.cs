@@ -34,7 +34,7 @@ public class Sink : ILogEventSink
                     buffer.FlushBatch();
 
                 if (preparedLog.Size > buffer.Ram.CurrentBatchBuffer.Capacity)
-                    buffer.ResizeBuffer(preparedLog.Size);
+                    buffer.ResizeBuffer((uint)preparedLog.Size);
             }
 
             Span<byte> logBuffer = buffer.Ram.CurrentBatchBuffer.AsWritableSpan();
