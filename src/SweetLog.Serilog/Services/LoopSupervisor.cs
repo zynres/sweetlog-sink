@@ -1,13 +1,14 @@
-using SweetLog.Serilog.Services.Loops;
+using SweetLog.Serilog.Messaging.Loops;
 using Microsoft.Extensions.Hosting;
+using SweetLog.Serilog.Messaging;
 using SweetLog.Serilog.Buffer;
 using SweetLib.Memory.Unsafe;
 using System.Net.WebSockets;
 using Serilog;
 
-namespace SweetLog.Serilog.Services.Workers;
+namespace SweetLog.Serilog.Services;
 
-public class LoopSupervisionWorker : BackgroundService
+public class LoopSupervisor : BackgroundService
 {
     private readonly ConfigurationManager configurationManager;
     private readonly MessageQueues queues;
@@ -20,8 +21,8 @@ public class LoopSupervisionWorker : BackgroundService
     private readonly MessageReceivingLoop messageReceivingLoop;
     private readonly BatchSendingLoop batchSendingLoop;
 
-    public LoopSupervisionWorker(
-        ConfigurationManager configurationManager, MessageQueues queues, SinkOptions options, BufferManager buffer, MessageReceivingLoop messafeReceivingLoop, BatchSendingLoop batchSendingLoop,
+    public LoopSupervisor(
+        ConfigurationManager configurationManager, MessageQueues queues, SinkOptions options, BufferManager buffer, MessageReceivingLoop messageReceivingLoop, BatchSendingLoop batchSendingLoop,
         ConfigurationUpdateLoop configurationUpdateLoop, ConfigurationResponseLoop configurationResponseLoop, AcknowledgeProcessingLoop acknowledgeProcessingLoop)
     {
         this.configurationManager = configurationManager;
@@ -32,7 +33,7 @@ public class LoopSupervisionWorker : BackgroundService
         this.acknowledgeProcessingLoop = acknowledgeProcessingLoop;
         this.configurationResponseLoop = configurationResponseLoop;
         this.configurationUpdateLoop = configurationUpdateLoop;
-        this.messageReceivingLoop = messafeReceivingLoop;
+        this.messageReceivingLoop = messageReceivingLoop;
         this.batchSendingLoop = batchSendingLoop;
     }
 
