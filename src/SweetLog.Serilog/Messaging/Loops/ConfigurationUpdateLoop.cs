@@ -30,9 +30,9 @@ public sealed class ConfigurationUpdateLoop
                         break;
                     try
                     {
-                        decoder.Decode(bytes.AsSpan(), clientConfig.Data);
+                        decoder.Decode(bytes.AsSpan(), out var snapshot);
 
-                        clientConfig.SetConfiguration();
+                        clientConfig.Update(data => data.ClientName = snapshot.ClientName);
                     }
                     finally
                     {

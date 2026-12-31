@@ -42,11 +42,10 @@ public sealed class MessageReceivingLoop
 
                 if (result.EndOfMessage)
                 {
+                    if (receivingBuffer.Length == 0)
+                        continue;
                     try
                     {
-                        if (receivingBuffer.Length == 0)
-                            continue;
-
                         dispatchers[(MessageType)receivingBuffer[0]]
                             .Dispatch(in receivingBuffer);
                     }

@@ -3,6 +3,7 @@ using SweetLib.Collections.Unsafe;
 using SweetLog.Serilog.Services;
 using SweetLib.Memory.Unsafe;
 using System.Net.WebSockets;
+using SweetLog.Serilog.Common.Data;
 
 namespace SweetLog.Serilog.Messaging.Senders;
 
@@ -21,11 +22,20 @@ public sealed class ConfigurationSender
     {
         try
         {
-            var config = clientConfig.GetOrCreateConfiguration();
+            var snapshot = clientConfig.Read(data => new ConfigurationSnapshot()
+            {
+                ClientName = data.ClientName,
+                License = data.License,
+                ApiKey = data.ApiKey,
 
-            var buffer = new UnsafeArray<byte>(encoder.CalculateSize(in config, out int clientName, out int apiKey));
+                NextBatchId = data.NextBatchId,
+                ReadQuantum = data.ReadQuantum,
+                BatchSize = data.BatchSize
+            });
 
-            encoder.Encode(buffer.AsSpan(), in config, clientName, apiKey);
+            var buffer = new UnsafeArray<byte>(encoder.CalculateSize(in snapshot, out int clientName, out int apiKey));
+
+            encoder.Encode(buffer.AsSpan(), in snapshot, clientName, apiKey);
 
             ReadOnlyMemory<byte> memory;
 
@@ -41,6 +51,6 @@ public sealed class ConfigurationSender
 
             buffer.Dispose();
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 }

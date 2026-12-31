@@ -74,7 +74,7 @@ public class LoopSupervisor : BackgroundService
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
-                Console.WriteLine("Log sender cancelled");
+                Console.WriteLine("Supervisor cancelled");
                 break;
             }
             catch (OperationCanceledException)
