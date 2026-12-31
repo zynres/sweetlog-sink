@@ -3,9 +3,9 @@ using SweetLib.Collections.Unsafe;
 
 namespace SweetLog.Serilog.Common.Interfaces;
 
-public interface IReceiver
+public interface IMessageDispatcher
 {
     public MessageType Type { get; }
 
-    public void Receive(UnsafeArray<byte> bytes);
+    public void Dispatch(in UnsafeList<byte> bytes);
 }
