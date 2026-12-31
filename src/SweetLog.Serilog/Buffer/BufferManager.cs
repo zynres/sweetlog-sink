@@ -18,11 +18,9 @@ public sealed unsafe class BufferManager
     private readonly SinkOptions options;
 
     private readonly ClientSignals signals;
+    private readonly ClientLocks locks;
 
-    private readonly Lock savedLock = new();
-    public readonly Lock Sync = new();
-
-    public BufferManager(RamBuffer ram, DiskBuffer disk, ClientSignals signals, ClientConfiguration clientConfig, BatchResender batchResender, EmptyBatchSender emptySender, SinkOptions options)
+    public BufferManager(RamBuffer ram, DiskBuffer disk, ClientSignals signals, ClientLocks locks, ClientConfiguration clientConfig, BatchResender batchResender, EmptyBatchSender emptySender, SinkOptions options)
     {
         Disk = disk;
         Ram = ram;
@@ -32,6 +30,7 @@ public sealed unsafe class BufferManager
         this.emptySender = emptySender;
         this.signals = signals;
         this.options = options;
+        this.locks = locks;
 
         ram.InitializeBatch(Interlocked.Read(in clientConfig.NextBatchId));
         disk.Read("remained_batches.bin", ref ram.PendingBatches);
@@ -46,12 +45,18 @@ public sealed unsafe class BufferManager
 
     public void FlushBatchForcibly()
     {
-        lock (Sync)
+        locks.CurrentBatch.Enter();
+
+        try
         {
             if (Ram.CurrentBatchBuffer.Length <= 22)
                 return;
 
             EnqueueBatch();
+        }
+        finally
+        {
+            locks.CurrentBatch.Exit();
         }
     }
 
@@ -89,7 +94,9 @@ public sealed unsafe class BufferManager
 
     public ReadOnlyMemory<byte> DequeueBatch()
     {
-        lock (savedLock)
+        locks.SavedBatches.Enter();
+
+        try
         {
             if (Ram.SavedBatches.Length == 64)
             {
@@ -113,11 +120,17 @@ public sealed unsafe class BufferManager
 
             return ReadOnlyMemory<byte>.Empty;
         }
+        finally
+        {
+            locks.SavedBatches.Exit();
+        }
     }
 
     public void DeleteSavedBatches(in ReceivedAck ack, ClientWebSocket socket, CancellationToken token)
     {
-        lock (savedLock)
+        locks.SavedBatches.Enter();
+
+        try
         {
             if (Ram.SavedBatches.Length == 0)
             {
@@ -236,6 +249,10 @@ public sealed unsafe class BufferManager
                 Saved Count: {savedCount}
                 """);
         }
+        finally
+        {
+            locks.SavedBatches.Exit();
+        }
     }
 
     public void SaveRemainedBatches()
@@ -274,7 +291,9 @@ public sealed unsafe class BufferManager
             }
         }
 
-        lock (savedLock)
+        locks.SavedBatches.Enter();
+
+        try
         {
             for (uint i = 0; i < Ram.SavedBatches.Length; i++)
             {
@@ -289,6 +308,10 @@ public sealed unsafe class BufferManager
                     saved.Bytes.Dispose();
                 }
             }
+        }
+        finally
+        {
+            locks.SavedBatches.Exit();
         }
 
         if (emptySender.SheduledBatches.Length != 0)
