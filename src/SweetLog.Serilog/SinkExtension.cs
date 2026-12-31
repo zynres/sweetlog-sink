@@ -1,5 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
-using SweetLog.Serilog.Services.Receivers;
+using SweetLog.Serilog.Services.Dispatchers;
 using SweetLog.Serilog.Services.Decoders;
 using SweetLog.Serilog.Services.Encoders;
 using SweetLog.Serilog.Common.Interfaces;
@@ -40,9 +40,9 @@ public static class SinkExtension
         services.AddSingleton<MessageReceivingLoop>();
         services.AddSingleton<BatchSendingLoop>();
 
-        services.AddSingleton<IReceiver, ConfigurationUpdatingReceiver>();
-        services.AddSingleton<IReceiver, ConfigurationSendingReceiver>();
-        services.AddSingleton<IReceiver, AcknowledgementReceiver>();
+        services.AddSingleton<IMessageDispatcher, ConfigurationRequestDispatcher>();
+        services.AddSingleton<IMessageDispatcher, ConfigurationUpdateDispatcher>();
+        services.AddSingleton<IMessageDispatcher, AcknowledgementDispatcher>();
 
         services.AddSingleton<ConfigurationManager>();
         services.AddSingleton<ClientSignals>();

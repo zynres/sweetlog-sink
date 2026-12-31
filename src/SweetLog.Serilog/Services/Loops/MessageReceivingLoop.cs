@@ -11,18 +11,18 @@ public sealed class MessageReceivingLoop
     private readonly Memory<byte> receivingMemory;
     private UnsafeList<byte> receivingBuffer;
 
-    private readonly Dictionary<MessageType, IReceiver> receivers;
+    private readonly Dictionary<MessageType, IMessageDispatcher> dispatchers;
 
-    public MessageReceivingLoop(IEnumerable<IReceiver> receivers)
+    public MessageReceivingLoop(IEnumerable<IMessageDispatcher> dispatchers)
     {
-        this.receivers = receivers.ToDictionary(selector => selector.Type);
+        this.dispatchers = dispatchers.ToDictionary(selector => selector.Type);
 
         receivingBuffer = new UnsafeList<byte>(22);
 
         unsafe
         {
             receivingMemory = new UnmanagedMemoryManager<byte>(
-                    receivingBuffer.Data, (int)receivingBuffer.Capacity).Memory;
+                receivingBuffer.Data, (int)receivingBuffer.Capacity).Memory;
         }
     }
 
@@ -47,12 +47,8 @@ public sealed class MessageReceivingLoop
                         if (receivingBuffer.Length == 0)
                             continue;
 
-                        var buffer = new UnsafeArray<byte>(receivingBuffer.Length);
-
-                        receivingBuffer.CopyTo(ref buffer);
-
-                        receivers[(MessageType)receivingBuffer[0]]
-                            .Receive(buffer);
+                        dispatchers[(MessageType)receivingBuffer[0]]
+                            .Dispatch(in receivingBuffer);
                     }
                     finally
                     {
