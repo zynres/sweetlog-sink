@@ -14,10 +14,10 @@ public sealed class SendeableConfigurationEncoder
         this.options = options;
     }
 
-    public uint CalculateSize(in Configuration configuration, out int clientName, out int apiKey)
+    public uint CalculateSize(in ConfigurationSnapshot snapshot, out int clientName, out int apiKey)
     {
-        clientName = string.IsNullOrEmpty(configuration.ClientName) == true ? 0 : Encoding.UTF8.GetByteCount(configuration.ClientName);
-        apiKey = string.IsNullOrEmpty(configuration.ApiKey) == true ? 0 : Encoding.UTF8.GetByteCount(configuration.ApiKey);
+        clientName = string.IsNullOrEmpty(snapshot.ClientName) == true ? 0 : Encoding.UTF8.GetByteCount(snapshot.ClientName);
+        apiKey = string.IsNullOrEmpty(snapshot.ApiKey) == true ? 0 : Encoding.UTF8.GetByteCount(snapshot.ApiKey);
 
         int size = 1 + // MessageType
                    4 + // clientNameByteCount
@@ -31,7 +31,7 @@ public sealed class SendeableConfigurationEncoder
         return (uint)size;
     }
 
-    public void Encode(Span<byte> destination, in Configuration configuration, int clientNameByteCount, int apiKeyByteCount)
+    public void Encode(Span<byte> destination, in ConfigurationSnapshot snapshot, int clientNameByteCount, int apiKeyByteCount)
     {
         int position = 0;
 
@@ -46,7 +46,7 @@ public sealed class SendeableConfigurationEncoder
 
         if (clientNameByteCount > 0)
         {
-            Encoding.UTF8.GetBytes(configuration.ClientName, destination[position..]);
+            Encoding.UTF8.GetBytes(snapshot.ClientName, destination[position..]);
 
             position += clientNameByteCount;
         }
@@ -58,13 +58,13 @@ public sealed class SendeableConfigurationEncoder
 
         if (apiKeyByteCount > 0)
         {
-            Encoding.UTF8.GetBytes(configuration.ApiKey, destination[position..]);
+            Encoding.UTF8.GetBytes(snapshot.ApiKey, destination[position..]);
 
             position += apiKeyByteCount;
         }
 
         BinaryPrimitives.WriteUInt32LittleEndian(
-            destination[position..], options.BatchSize);
+            destination[position..], snapshot.BatchSize);
 
         position += 4;
 
@@ -73,7 +73,7 @@ public sealed class SendeableConfigurationEncoder
         position++;
 
         BinaryPrimitives.WriteInt32LittleEndian(
-            destination[position..], configuration.ReadQuantum);
+            destination[position..], snapshot.ReadQuantum);
 
         // position += 4;
     }

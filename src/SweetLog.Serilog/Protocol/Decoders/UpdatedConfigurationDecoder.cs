@@ -6,8 +6,10 @@ namespace SweetLog.Serilog.Protocol.Decoders;
 
 public sealed class UpdatedConfigurationDecoder
 {
-    public void Decode(ReadOnlySpan<byte> destination, Configuration configuration)
+    public void Decode(ReadOnlySpan<byte> destination, out ConfigurationSnapshot snapshot)
     {
+        snapshot = new();
+
         int position = 1;
 
         int nameByteCount = BinaryPrimitives.ReadInt32LittleEndian(
@@ -17,7 +19,7 @@ public sealed class UpdatedConfigurationDecoder
 
         ReadOnlySpan<byte> nameSpan = destination.Slice(position, nameByteCount);
 
-        configuration.ClientName = Encoding.UTF8.GetString(nameSpan);
+        snapshot.ClientName = Encoding.UTF8.GetString(nameSpan);
 
         // position += nameByteCount;
     }
