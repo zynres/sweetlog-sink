@@ -1,4 +1,4 @@
-using SweetLog.Serilog.Services.Encoders;
+using SweetLog.Serilog.Protocol.Encoders;
 using SweetLog.Serilog.Common.Data;
 using SweetLog.Serilog.Buffer;
 using Serilog.Events;
