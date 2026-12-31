@@ -6,7 +6,7 @@ namespace SweetLog.Serilog.Messaging.Senders;
 
 public sealed class EmptyBatchSender
 {
-    private UnsafeList<byte> SheduledBatches;
+    public UnsafeList<byte> SheduledBatches;
 
     public EmptyBatchSender()
     {

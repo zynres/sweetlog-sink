@@ -9,11 +9,11 @@ namespace SweetLog.Serilog.Messaging.Senders;
 public sealed class ConfigurationSender
 {
     private readonly SendeableConfigurationEncoder encoder;
-    private readonly ConfigurationManager manager;
+    private readonly ClientConfiguration clientConfig;
 
-    public ConfigurationSender(SendeableConfigurationEncoder encoder, ConfigurationManager manager)
+    public ConfigurationSender(SendeableConfigurationEncoder encoder, ClientConfiguration clientConfig)
     {
-        this.manager = manager;
+        this.clientConfig = clientConfig;
         this.encoder = encoder;
     }
 
@@ -21,11 +21,11 @@ public sealed class ConfigurationSender
     {
         try
         {
-            var configuration = manager.GetOrCreateConfiguration();
+            var config = clientConfig.GetOrCreateConfiguration();
 
-            var buffer = new UnsafeArray<byte>(encoder.CalculateSize(in configuration, out int clientName, out int apiKey));
+            var buffer = new UnsafeArray<byte>(encoder.CalculateSize(in config, out int clientName, out int apiKey));
 
-            encoder.Encode(buffer.AsSpan(), in configuration, clientName, apiKey);
+            encoder.Encode(buffer.AsSpan(), in config, clientName, apiKey);
 
             ReadOnlyMemory<byte> memory;
 

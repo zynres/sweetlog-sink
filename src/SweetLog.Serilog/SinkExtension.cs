@@ -1,11 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
-using SweetLog.Serilog.Services.Dispatchers;
-using SweetLog.Serilog.Services.Decoders;
-using SweetLog.Serilog.Services.Encoders;
+using SweetLog.Serilog.Messaging.Dispatchers;
+using SweetLog.Serilog.Protocol.Decoders;
+using SweetLog.Serilog.Protocol.Encoders;
 using SweetLog.Serilog.Common.Interfaces;
-using SweetLog.Serilog.Services.Workers;
-using SweetLog.Serilog.Services.Senders;
-using SweetLog.Serilog.Services.Loops;
+using SweetLog.Serilog.Messaging.Senders;
+using SweetLog.Serilog.Messaging.Loops;
+using SweetLog.Serilog.Messaging;
 using SweetLog.Serilog.Services;
 using SweetLog.Serilog.Buffer;
 using Serilog.Configuration;
@@ -44,7 +44,7 @@ public static class SinkExtension
         services.AddSingleton<IMessageDispatcher, ConfigurationUpdateDispatcher>();
         services.AddSingleton<IMessageDispatcher, AcknowledgementDispatcher>();
 
-        services.AddSingleton<ConfigurationManager>();
+        services.AddSingleton<ClientConfiguration>();
         services.AddSingleton<ClientSignals>();
         services.AddSingleton<MessageQueues>();
         services.AddSingleton<BufferManager>();
@@ -53,7 +53,7 @@ public static class SinkExtension
 
         services.AddSingleton<Sink>();
 
-        services.AddHostedService<LoopSupervisionWorker>();
+        services.AddHostedService<LoopSupervisor>();
     }
 
     public static LoggerConfiguration SweetLog(this LoggerSinkConfiguration sinkConfiguration, IServiceProvider services)

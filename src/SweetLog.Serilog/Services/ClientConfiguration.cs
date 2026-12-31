@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace SweetLog.Serilog.Services;
 
-public sealed class ConfigurationManager
+public sealed class ClientConfiguration
 {
     public Configuration Data { get; private set; }
     public long NextBatchId = 1;
@@ -14,7 +14,7 @@ public sealed class ConfigurationManager
     private readonly string fileName = "sweetlog.json";
     private readonly string filePath;
 
-    public ConfigurationManager(IHostEnvironment environment, SinkOptions options)
+    public ClientConfiguration(IHostEnvironment environment, SinkOptions options)
     {
         filePath = Path.Combine(environment.ContentRootPath, fileName);
 

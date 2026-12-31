@@ -1,4 +1,4 @@
-using SweetLog.Serilog.Services.Senders;
+using SweetLog.Serilog.Messaging.Senders;
 using SweetLog.Serilog.Common.Data;
 using SweetLib.Collections.Unsafe;
 using SweetLog.Serilog.Services;
@@ -12,7 +12,7 @@ public sealed unsafe class BufferManager
     public readonly DiskBuffer Disk;
     public readonly RamBuffer Ram;
 
-    private readonly ConfigurationManager configurationManager;
+    private readonly ClientConfiguration clientConfig;
     private readonly EmptyBatchSender emptySender;
     private readonly BatchResender batchResender;
     private readonly SinkOptions options;
@@ -22,18 +22,18 @@ public sealed unsafe class BufferManager
     private readonly Lock savedLock = new();
     public readonly Lock Sync = new();
 
-    public BufferManager(RamBuffer ram, DiskBuffer disk, ClientSignals signals, ConfigurationManager configurationManager, BatchResender batchResender, EmptyBatchSender emptySender, SinkOptions options)
+    public BufferManager(RamBuffer ram, DiskBuffer disk, ClientSignals signals, ClientConfiguration clientConfig, BatchResender batchResender, EmptyBatchSender emptySender, SinkOptions options)
     {
         Disk = disk;
         Ram = ram;
 
-        this.configurationManager = configurationManager;
         this.batchResender = batchResender;
+        this.clientConfig = clientConfig;
         this.emptySender = emptySender;
         this.signals = signals;
         this.options = options;
 
-        ram.InitializeBatch(Interlocked.Read(in configurationManager.NextBatchId));
+        ram.InitializeBatch(Interlocked.Read(in clientConfig.NextBatchId));
         disk.Read("remained_batches.bin", ref ram.PendingBatches);
     }
 
@@ -64,9 +64,9 @@ public sealed unsafe class BufferManager
 
         Ram.CurrentBatchBuffer = new UnsafeList<byte>((uint)newCapacity);
 
-        configurationManager.SetConfiguration();
+        clientConfig.SetConfiguration();
 
-        Ram.InitializeBatch(Interlocked.Read(in configurationManager.NextBatchId));
+        Ram.InitializeBatch(Interlocked.Read(in clientConfig.NextBatchId));
 
         ClientSignals.SafeRelease(signals.ConfigurationRequest);
     }
@@ -80,11 +80,11 @@ public sealed unsafe class BufferManager
             Bytes = Ram.SerializeBatch()
         };
 
-        Interlocked.Increment(ref configurationManager.NextBatchId);
+        Interlocked.Increment(ref clientConfig.NextBatchId);
 
         Ram.PendingBatches.Enqueue(batch);
 
-        Ram.InitializeBatch(Interlocked.Read(in configurationManager.NextBatchId));
+        Ram.InitializeBatch(Interlocked.Read(in clientConfig.NextBatchId));
     }
 
     public ReadOnlyMemory<byte> DequeueBatch()

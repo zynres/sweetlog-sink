@@ -7,14 +7,14 @@ namespace SweetLog.Serilog.Messaging.Loops;
 public sealed class ConfigurationUpdateLoop
 {
     private readonly UpdatedConfigurationDecoder decoder;
-    private readonly ConfigurationManager manager;
+    private readonly ClientConfiguration clientConfig;
     private readonly ClientSignals signals;
     private readonly MessageQueues queues;
 
-    public ConfigurationUpdateLoop(ClientSignals signals, MessageQueues queues, ConfigurationManager manager, UpdatedConfigurationDecoder decoder)
+    public ConfigurationUpdateLoop(ClientSignals signals, MessageQueues queues, ClientConfiguration clientConfig, UpdatedConfigurationDecoder decoder)
     {
+        this.clientConfig = clientConfig;
         this.signals = signals;
-        this.manager = manager;
         this.decoder = decoder;
         this.queues = queues;
     }
@@ -30,9 +30,9 @@ public sealed class ConfigurationUpdateLoop
                         break;
                     try
                     {
-                        decoder.Decode(bytes.AsSpan(), manager.Data);
+                        decoder.Decode(bytes.AsSpan(), clientConfig.Data);
 
-                        manager.SetConfiguration();
+                        clientConfig.SetConfiguration();
                     }
                     finally
                     {

@@ -1,5 +1,5 @@
 using SweetLib.Collections.Unsafe.Concurrent;
-using SweetLog.Serilog.Services.Decoders;
+using SweetLog.Serilog.Protocol.Decoders;
 using Microsoft.Extensions.Hosting;
 using SweetLog.Serilog.Common.Data;
 

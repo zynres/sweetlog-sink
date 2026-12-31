@@ -9,17 +9,17 @@ namespace SweetLog.Serilog.Messaging.Loops;
 
 public sealed class AcknowledgeProcessingLoop
 {
-    private readonly ConfigurationManager configurationManager;
+    private readonly ClientConfiguration clientConfig;
     private readonly ReceivedAckDecoder ackDecoder;
     private readonly BatchResender batchResender;
     private readonly ClientSignals signals;
     private readonly MessageQueues queues;
     private readonly BufferManager buffer;
 
-    public AcknowledgeProcessingLoop(ConfigurationManager configurationManager, ReceivedAckDecoder ackDecoder, ClientSignals signals, BufferManager buffer, BatchResender batchResender, MessageQueues queues)
+    public AcknowledgeProcessingLoop(ClientConfiguration clientConfig, ReceivedAckDecoder ackDecoder, ClientSignals signals, BufferManager buffer, BatchResender batchResender, MessageQueues queues)
     {
-        this.configurationManager = configurationManager;
         this.batchResender = batchResender;
+        this.clientConfig = clientConfig;
         this.ackDecoder = ackDecoder;
         this.signals = signals;
         this.buffer = buffer;
@@ -48,7 +48,7 @@ public sealed class AcknowledgeProcessingLoop
                           allocated: {allocated} | freed: {freed} | currently allocated: {allocated - freed}
                         """);
 
-                    configurationManager.SetConfiguration();
+                    clientConfig.SetConfiguration();
 
                     await batchResender.TrySend(client, token);
                 }

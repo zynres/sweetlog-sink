@@ -10,7 +10,7 @@ namespace SweetLog.Serilog.Services;
 
 public class LoopSupervisor : BackgroundService
 {
-    private readonly ConfigurationManager configurationManager;
+    private readonly ClientConfiguration clientConfig;
     private readonly MessageQueues queues;
     private readonly BufferManager buffer;
     private readonly SinkOptions options;
@@ -22,10 +22,10 @@ public class LoopSupervisor : BackgroundService
     private readonly BatchSendingLoop batchSendingLoop;
 
     public LoopSupervisor(
-        ConfigurationManager configurationManager, MessageQueues queues, SinkOptions options, BufferManager buffer, MessageReceivingLoop messageReceivingLoop, BatchSendingLoop batchSendingLoop,
+        ClientConfiguration clientConfig, MessageQueues queues, SinkOptions options, BufferManager buffer, MessageReceivingLoop messageReceivingLoop, BatchSendingLoop batchSendingLoop,
         ConfigurationUpdateLoop configurationUpdateLoop, ConfigurationResponseLoop configurationResponseLoop, AcknowledgeProcessingLoop acknowledgeProcessingLoop)
     {
-        this.configurationManager = configurationManager;
+        this.clientConfig = clientConfig;
         this.options = options;
         this.queues = queues;
         this.buffer = buffer;
@@ -41,7 +41,7 @@ public class LoopSupervisor : BackgroundService
     {
         await base.StartAsync(cancellationToken);
 
-        configurationManager.Initialization();
+        clientConfig.Initialization();
     }
 
     protected override async Task ExecuteAsync(CancellationToken token)
@@ -139,7 +139,7 @@ public class LoopSupervisor : BackgroundService
 
         try
         {
-            configurationManager.SetConfiguration();
+            clientConfig.SetConfiguration();
             buffer.SaveRemainedBatches();
         }
         finally
