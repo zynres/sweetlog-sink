@@ -20,13 +20,14 @@ public sealed class SendeableConfigurationEncoder
         apiKey = string.IsNullOrEmpty(snapshot.ApiKey) == true ? 0 : Encoding.UTF8.GetByteCount(snapshot.ApiKey);
 
         int size = 1 + // MessageType
+                   1 + // maxResendingCount
+                   8 + // NextBatchId
+                   4 + // batchSize
+                   4 + // readQuantum
                    4 + // clientNameByteCount
                    clientName +
                    4 + // apiKeyByteCount
-                   apiKey +
-                   4 + // batchSize
-                   1 + // maxResendingCount
-                   4;  // readQuantum
+                   apiKey;
 
         return (uint)size;
     }
@@ -36,8 +37,25 @@ public sealed class SendeableConfigurationEncoder
         int position = 0;
 
         destination[position] = (byte)MessageType.ConfigurationResponse;
-
         position++;
+
+        destination[position] = options.MaxResendingCount;
+        position++;
+
+        BinaryPrimitives.WriteInt64LittleEndian(
+            destination[position..], snapshot.NextBatchId);
+
+        position += 8;
+
+        BinaryPrimitives.WriteUInt32LittleEndian(
+            destination[position..], snapshot.BatchSize);
+
+        position += 4;
+
+        BinaryPrimitives.WriteInt32LittleEndian(
+            destination[position..], snapshot.ReadQuantum);
+
+        position += 4;
 
         BinaryPrimitives.WriteInt32LittleEndian(
             destination[position..], clientNameByteCount);
@@ -60,21 +78,7 @@ public sealed class SendeableConfigurationEncoder
         {
             Encoding.UTF8.GetBytes(snapshot.ApiKey, destination[position..]);
 
-            position += apiKeyByteCount;
+            // position += apiKeyByteCount;
         }
-
-        BinaryPrimitives.WriteUInt32LittleEndian(
-            destination[position..], snapshot.BatchSize);
-
-        position += 4;
-
-        destination[position] = options.MaxResendingCount;
-
-        position++;
-
-        BinaryPrimitives.WriteInt32LittleEndian(
-            destination[position..], snapshot.ReadQuantum);
-
-        // position += 4;
     }
 }
