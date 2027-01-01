@@ -135,7 +135,7 @@ public sealed class RamBuffer
         batches.Length = newLength;
     }
 
-    public void InitializeBatch(long nextBatchId)
+    public void InitializeBatch()
     {
         CurrentBatchBuffer.Length = 1 // messageType 
                                   + 1 // resendingCount
@@ -145,6 +145,5 @@ public sealed class RamBuffer
         ;
 
         CurrentBatchHeaders.LogsCount = 0;
-        CurrentBatchHeaders.Id = nextBatchId;
     }
 }

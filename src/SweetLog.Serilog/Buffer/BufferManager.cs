@@ -32,8 +32,8 @@ public sealed unsafe class BufferManager
         this.options = options;
         this.locks = locks;
 
-        ram.InitializeBatch(clientConfig.IncrementId());
         disk.Read("remained_batches.bin", ref ram.PendingBatches);
+        ram.InitializeBatch();
     }
 
     public void FlushBatch()
@@ -70,7 +70,7 @@ public sealed unsafe class BufferManager
 
             Ram.CurrentBatchBuffer = new UnsafeList<byte>(newCapacity);
 
-            Ram.InitializeBatch(clientConfig.IncrementId());
+            Ram.InitializeBatch();
 
             clientConfig.Update(data => data.BatchSize = newCapacity);
         }
@@ -82,6 +82,8 @@ public sealed unsafe class BufferManager
 
     private void EnqueueBatch()
     {
+        Ram.CurrentBatchHeaders.Id = clientConfig.IncrementId();
+
         var batch = new Batch()
         {
             Id = Ram.CurrentBatchHeaders.Id,
@@ -91,7 +93,7 @@ public sealed unsafe class BufferManager
 
         Ram.PendingBatches.Enqueue(batch);
 
-        Ram.InitializeBatch(clientConfig.IncrementId());
+        Ram.InitializeBatch();
     }
 
     public ReadOnlyMemory<byte> DequeueBatch()
