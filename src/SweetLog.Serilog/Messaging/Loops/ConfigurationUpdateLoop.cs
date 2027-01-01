@@ -32,7 +32,12 @@ public sealed class ConfigurationUpdateLoop
                     {
                         decoder.Decode(bytes.AsSpan(), out var snapshot);
 
-                        clientConfig.Update(data => data.ClientName = snapshot.ClientName);
+                        clientConfig.Update(data =>
+                        {
+                            data.NextBatchId = Math.Max(data.NextBatchId, snapshot.NextBatchId);
+                            data.ClientName = snapshot.ClientName;
+
+                        });
                     }
                     finally
                     {
