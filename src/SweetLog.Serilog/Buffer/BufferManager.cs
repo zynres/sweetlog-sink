@@ -265,6 +265,7 @@ public sealed unsafe class BufferManager
 
         if (Ram.CurrentBatchBuffer.Length > 22)
         {
+            Ram.CurrentBatchHeaders.Id = clientConfig.IncrementId();
             var bytes = Ram.SerializeBatch();
 
             isSaved = 1;
