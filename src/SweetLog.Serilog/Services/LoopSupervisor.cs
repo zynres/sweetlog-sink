@@ -56,7 +56,7 @@ public class LoopSupervisor : BackgroundService
             try
             {
                 await client.ConnectAsync(
-                    new Uri(options.Uri.AbsoluteUri + "ws"), token);
+                    new Uri(options.Uri.AbsoluteUri + "ws/ingest"), token);
 
                 Console.WriteLine("Client connected");
 
