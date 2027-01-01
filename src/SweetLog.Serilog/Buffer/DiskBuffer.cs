@@ -23,14 +23,10 @@ public sealed class DiskBuffer
     {
         string filePath = Path.Combine(rootPath, fileName);
 
-        Console.WriteLine($"Appending bytes to {filePath}");
-
         using var stream = new FileStream(
             filePath, FileMode.Append, FileAccess.Write, FileShare.Read, 8192, false);
 
         stream.Write(buffer);
-
-        Console.WriteLine($"File Length: {stream.Length}:bytes");
     }
 
     public void Read(string fileName, ref UnsafeConcurrentQueue<Batch> queue)
@@ -48,11 +44,7 @@ public sealed class DiskBuffer
             return;
         }
 
-        Console.WriteLine($"Read file: {fileName} length: {bytes.Length}:bytes");
-
         batchesDecoder.Decode(bytes.AsSpan(), ref queue);
-
-        Console.WriteLine($"Enqued to Queue: {queue.Length}:batches");
 
         File.WriteAllBytes(filePath, []);
     }
