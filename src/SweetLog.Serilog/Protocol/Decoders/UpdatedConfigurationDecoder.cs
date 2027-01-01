@@ -12,6 +12,11 @@ public sealed class UpdatedConfigurationDecoder
 
         int position = 1;
 
+        snapshot.NextBatchId = BinaryPrimitives.ReadInt64LittleEndian(
+            destination[position..]);
+
+        position += 8;
+
         int nameByteCount = BinaryPrimitives.ReadInt32LittleEndian(
             destination[position..]);
 
