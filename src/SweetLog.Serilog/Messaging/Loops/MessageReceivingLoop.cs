@@ -17,7 +17,7 @@ public sealed class MessageReceivingLoop
     {
         this.dispatchers = dispatchers.ToDictionary(selector => selector.Type);
 
-        receivingBuffer = new UnsafeList<byte>(22);
+        receivingBuffer = new UnsafeList<byte>(1024);
 
         unsafe
         {
